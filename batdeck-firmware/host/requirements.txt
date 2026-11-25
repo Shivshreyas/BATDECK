@@ -1,0 +1,16 @@
+pyserial==3.5
+psutil==7.2.2
+textual==8.2.8
+esptool==5.6.0
+Pillow>=13,<14
+pywebview>=6.2.1,<7
+pywin32>=311,<313; sys_platform == "win32"
+pystray>=0.19.5,<0.20
+pycaw>=20240210,<20270101; sys_platform == "win32"
+winrt-runtime>=3.2,<5; sys_platform == "win32"
+winrt-Windows.Media.Control>=3.2,<5!0; sys_platform == "win32"
+winrt-Windows.Media>=3.2,<5!0; sys_platform == "win32"
+winrt-Windows.Foundation>=3.2,<5!0; sys_platform == "win32"
+winrt-Windows.Foundation.Collections>=3.2,<5!0; sys_platform == "win32"
+keyring>=25,<26; sys_platform == "linux"
+jeepney>=0.9,<1

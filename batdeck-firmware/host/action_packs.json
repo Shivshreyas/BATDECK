@@ -1,0 +1,5654 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "group": "Windows",
+      "name": "Lock PC",
+      "icon": "stop",
+      "color": "#FF7070",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+l"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Show desktop",
+      "icon": "home",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+d"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Task Manager",
+      "icon": "list",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+esc"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "File Explorer",
+      "icon": "folder",
+      "actions": [
+        {
+          "type": "open",
+          "target": "shell:MyComputerFolder"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Settings",
+      "icon": "settings",
+      "actions": [
+        {
+          "type": "open",
+          "target": "ms-settings:"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Calculator",
+      "icon": "plus",
+      "actions": [
+        {
+          "type": "open",
+          "target": "calc.exe"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Screenshot",
+      "icon": "bolt",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+shift+s"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Shut down",
+      "icon": "stop",
+      "color": "#FF7070",
+      "confirm": true,
+      "note": "Hold to confirm",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "shutdown /s /t 0"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Restart",
+      "icon": "refresh",
+      "color": "#FFB74D",
+      "confirm": true,
+      "note": "Hold to confirm",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "shutdown /r /t 0"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Sleep",
+      "icon": "pause",
+      "color": "#7AA2F7",
+      "confirm": true,
+      "note": "Sleeps, never hibernates",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" /min powershell -NoProfile -WindowStyle Hidden -Command \"Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)\""
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Sign out",
+      "icon": "close",
+      "color": "#FF7070",
+      "confirm": true,
+      "note": "Hold to confirm",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "shutdown /l"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Game Bar",
+      "icon": "play",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+g"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "New folder",
+      "icon": "folder",
+      "note": "In File Explorer",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+n"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Rename",
+      "icon": "edit",
+      "note": "Renames the selected file",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "f2"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "System info",
+      "icon": "list",
+      "actions": [
+        {
+          "type": "open",
+          "target": "msinfo32.exe"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "New window",
+      "icon": "plus",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+n"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Private window",
+      "icon": "lock",
+      "note": "Chrome and Edge",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+n"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Private (Firefox)",
+      "icon": "lock",
+      "note": "Firefox",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+p"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Shuffle",
+      "icon": "loop",
+      "note": "Any player in the Windows media controls",
+      "actions": [
+        {
+          "type": "media",
+          "op": "shuffle"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Repeat",
+      "icon": "refresh",
+      "note": "Cycles off, all, one",
+      "actions": [
+        {
+          "type": "media",
+          "op": "repeat"
+        }
+      ]
+    },
+    {
+      "group": "Productivity",
+      "name": "Discord message",
+      "icon": "upload",
+      "note": "Set DISCORD_WEBHOOK_URL in Windows",
+      "actions": [
+        {
+          "type": "http",
+          "method": "POST",
+          "url": "$(env:DISCORD_WEBHOOK_URL)",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\"content\": \"Hello from Tessera Deck\"}"
+        }
+      ]
+    },
+    {
+      "group": "Productivity",
+      "name": "Telegram message",
+      "icon": "upload",
+      "note": "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Windows",
+      "actions": [
+        {
+          "type": "http",
+          "method": "POST",
+          "url": "https://api.telegram.org/bot$(env:TELEGRAM_BOT_TOKEN)/sendMessage",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\"chat_id\": \"$(env:TELEGRAM_CHAT_ID)\", \"text\": \"Hello from Tessera Deck\"}"
+        }
+      ]
+    },
+    {
+      "group": "Productivity",
+      "name": "ntfy message",
+      "icon": "upload",
+      "note": "Set NTFY_URL in Windows, for example https://ntfy.sh/your-topic",
+      "actions": [
+        {
+          "type": "http",
+          "method": "POST",
+          "url": "$(env:NTFY_URL)",
+          "body": "Hello from Tessera Deck"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Always on top",
+      "icon": "upload",
+      "actions": [
+        {
+          "type": "window",
+          "op": "topmost"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Close window",
+      "icon": "close",
+      "actions": [
+        {
+          "type": "window",
+          "op": "close"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Paste date",
+      "icon": "download",
+      "actions": [
+        {
+          "type": "clipboard",
+          "text": "$(date)",
+          "paste": true
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "New tab",
+      "icon": "plus",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+t"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Close tab",
+      "icon": "close",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+w"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Reopen tab",
+      "icon": "refresh",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+t"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Next tab",
+      "icon": "download",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+tab"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Previous tab",
+      "icon": "upload",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+tab"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Address bar",
+      "icon": "edit",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+l"
+        }
+      ]
+    },
+    {
+      "group": "Browser",
+      "name": "Refresh page",
+      "icon": "refresh",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+r"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Teams · microphone",
+      "icon": "wifi",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+m"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Teams · camera",
+      "icon": "bolt",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+o"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Zoom · microphone",
+      "icon": "wifi",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "alt+a"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Zoom · camera",
+      "icon": "bolt",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "alt+v"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Discord · microphone",
+      "icon": "wifi",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+m"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Discord · mute audio",
+      "icon": "minus",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+d"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Mute / unmute",
+      "icon": "minus",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "volumemute"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Volume down",
+      "icon": "minus",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "volumedown"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Volume up",
+      "icon": "plus",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "volumeup"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Play / pause",
+      "icon": "play",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "playpause"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Next track",
+      "icon": "refresh",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "medianext"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Previous track",
+      "icon": "loop",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "mediaprev"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Remote play / pause (shows state)",
+      "icon": "lc:e13c",
+      "color": "#35D07F",
+      "label": "Remote",
+      "note": "A paired device (KDE Connect)",
+      "states": [
+        {
+          "label": "Play",
+          "icon": "lc:e13c",
+          "color": "#35D07F",
+          "actions": [
+            {
+              "type": "remote_media",
+              "op": "playpause",
+              "device": "first"
+            }
+          ]
+        },
+        {
+          "label": "Pause",
+          "icon": "lc:e12e",
+          "color": "#35D07F",
+          "actions": [
+            {
+              "type": "remote_media",
+              "op": "playpause",
+              "device": "first"
+            }
+          ]
+        }
+      ],
+      "bind": "remote_playing",
+      "actions": [
+        {
+          "type": "remote_media",
+          "op": "playpause",
+          "device": "first"
+        }
+      ],
+      "also": [
+        "Other devices"
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Remote next track",
+      "icon": "lc:e160",
+      "note": "A paired device (KDE Connect)",
+      "actions": [
+        {
+          "type": "remote_media",
+          "op": "next",
+          "device": "first"
+        }
+      ],
+      "also": [
+        "Other devices"
+      ]
+    },
+    {
+      "group": "Media",
+      "name": "Remote previous track",
+      "icon": "lc:e15f",
+      "note": "A paired device (KDE Connect)",
+      "actions": [
+        {
+          "type": "remote_media",
+          "op": "previous",
+          "device": "first"
+        }
+      ],
+      "also": [
+        "Other devices"
+      ]
+    },
+    {
+      "group": "Media",
+      "also": [
+        "Other devices"
+      ],
+      "name": "Remote volume +",
+      "icon": "plus",
+      "label": "Remote vol +",
+      "note": "A paired device (KDE Connect)",
+      "actions": [
+        {
+          "type": "remote_media",
+          "op": "volumeup",
+          "device": "first"
+        }
+      ]
+    },
+    {
+      "group": "Media",
+      "also": [
+        "Other devices"
+      ],
+      "name": "Remote volume -",
+      "icon": "minus",
+      "label": "Remote vol -",
+      "note": "A paired device (KDE Connect)",
+      "actions": [
+        {
+          "type": "remote_media",
+          "op": "volumedown",
+          "device": "first"
+        }
+      ]
+    },
+    {
+      "group": "Editing",
+      "name": "Save",
+      "icon": "download",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+s"
+        }
+      ]
+    },
+    {
+      "group": "Editing",
+      "name": "Undo",
+      "icon": "loop",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+z"
+        }
+      ]
+    },
+    {
+      "group": "Editing",
+      "name": "Redo",
+      "icon": "refresh",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+y"
+        }
+      ]
+    },
+    {
+      "group": "Editing",
+      "name": "Cut",
+      "icon": "close",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+x"
+        }
+      ]
+    },
+    {
+      "group": "Editing",
+      "name": "Copy",
+      "icon": "list",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+c"
+        }
+      ]
+    },
+    {
+      "group": "Editing",
+      "name": "Paste",
+      "icon": "download",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+v"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Start Codex",
+      "icon": "play",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k codex"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Continue last Codex chat",
+      "icon": "refresh",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k codex resume --last"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "New chat",
+      "icon": "plus",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/new"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Resume chat",
+      "icon": "refresh",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/resume"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Code review",
+      "icon": "ok",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/review"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Show diff",
+      "icon": "list",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/diff"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Choose model",
+      "icon": "settings",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/model"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Choose reasoning",
+      "icon": "bolt",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/reasoning"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Plan mode",
+      "icon": "list",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/plan"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Status and usage",
+      "icon": "wifi",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/status"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Set goal",
+      "icon": "target",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/goal "
+        }
+      ]
+    },
+    {
+      "group": "Codex",
+      "name": "Cancel run",
+      "icon": "stop",
+      "color": "#FF7070",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+c"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Start Claude Code",
+      "icon": "play",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Continue Claude chat",
+      "icon": "refresh",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude -c"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Resume Claude chat",
+      "icon": "folder",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude -r"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Clear context",
+      "icon": "close",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/clear"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Compact context",
+      "icon": "download",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/compact"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Show context",
+      "icon": "list",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/context"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Choose model",
+      "icon": "settings",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/model"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Permissions",
+      "icon": "lock",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/permissions"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Plan mode",
+      "icon": "list",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/plan"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Status",
+      "icon": "wifi",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/status"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Set goal",
+      "icon": "target",
+      "color": "#E69A62",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/goal "
+        }
+      ]
+    },
+    {
+      "group": "Claude Code",
+      "name": "Cancel run",
+      "icon": "stop",
+      "color": "#FF7070",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+c"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Open ZCode",
+      "icon": "play",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "shell",
+          "command": "start \"\" \"%LOCALAPPDATA%\\Programs\\ZCode\\ZCode.exe\""
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "New task",
+      "icon": "plus",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+n"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Command center",
+      "icon": "settings",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+k"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Choose model",
+      "icon": "settings",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+m"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Choose thinking level",
+      "icon": "bolt",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+t"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Change run mode",
+      "icon": "loop",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "shift+tab"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Terminal panel",
+      "icon": "list",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+j"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Side panel",
+      "icon": "folder",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+b"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Right panel",
+      "icon": "folder",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+alt+b"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Find in conversation",
+      "icon": "search",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+f"
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Set goal",
+      "icon": "target",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/goal "
+        }
+      ]
+    },
+    {
+      "group": "ZCode",
+      "name": "Compact context",
+      "icon": "download",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "text",
+          "text": "/compact"
+        },
+        {
+          "type": "hotkey",
+          "keys": "enter"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Clipboard history",
+      "icon": "list",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+v"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Task view",
+      "icon": "list",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+tab"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "New virtual desktop",
+      "icon": "plus",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+ctrl+d"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Previous desktop",
+      "icon": "upload",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+ctrl+left"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Next desktop",
+      "icon": "download",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+ctrl+right"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Close virtual desktop",
+      "icon": "close",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+ctrl+f4"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Snap window left",
+      "icon": "upload",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+left"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Snap window right",
+      "icon": "download",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+right"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Quick settings",
+      "icon": "settings",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+a"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Notification center",
+      "icon": "list",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+n"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Emoji and symbols",
+      "icon": "edit",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+period"
+        }
+      ]
+    },
+    {
+      "group": "Windows",
+      "name": "Microphone on / off",
+      "icon": "wifi",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+alt+k"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Mic mute (shows state)",
+      "icon": "lc:e119",
+      "color": "#FFB74D",
+      "label": "Mic",
+      "states": [
+        {
+          "label": "Mic live",
+          "icon": "lc:e118",
+          "color": "#35D07F",
+          "actions": [
+            {
+              "type": "audio",
+              "target": "mic",
+              "op": "toggle"
+            }
+          ]
+        },
+        {
+          "label": "Mic muted",
+          "icon": "lc:e119",
+          "color": "#FF5252",
+          "actions": [
+            {
+              "type": "audio",
+              "target": "mic",
+              "op": "toggle"
+            }
+          ]
+        }
+      ],
+      "bind": "mic_muted",
+      "actions": []
+    },
+    {
+      "group": "Media",
+      "name": "Speaker mute (shows state)",
+      "icon": "lc:e1ac",
+      "color": "#FFB74D",
+      "label": "Speaker",
+      "states": [
+        {
+          "label": "Sound on",
+          "icon": "lc:e1ab",
+          "color": "#35D07F",
+          "actions": [
+            {
+              "type": "audio",
+              "target": "speaker",
+              "op": "toggle"
+            }
+          ]
+        },
+        {
+          "label": "Muted",
+          "icon": "lc:e1ac",
+          "color": "#FF5252",
+          "actions": [
+            {
+              "type": "audio",
+              "target": "speaker",
+              "op": "toggle"
+            }
+          ]
+        }
+      ],
+      "bind": "speaker_muted",
+      "actions": []
+    },
+    {
+      "group": "Productivity",
+      "name": "Pomodoro 25 min",
+      "icon": "play",
+      "color": "#FF7070",
+      "label": "$(timer:pomodoro)",
+      "actions": [
+        {
+          "type": "timer",
+          "name": "pomodoro",
+          "op": "toggle",
+          "seconds": 1500,
+          "notify": "Pomodoro done. Time for a break."
+        }
+      ]
+    },
+    {
+      "group": "Productivity",
+      "name": "Start work session",
+      "icon": "play",
+      "color": "#35D07F",
+      "actions": [
+        {
+          "type": "open",
+          "target": "code"
+        },
+        {
+          "type": "delay",
+          "ms": 350
+        },
+        {
+          "type": "open",
+          "target": "wt.exe"
+        },
+        {
+          "type": "delay",
+          "ms": 350
+        },
+        {
+          "type": "open",
+          "target": "https://github.com"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Window to left monitor",
+      "icon": "upload",
+      "color": "#64B5F6",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+shift+left"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Window to right monitor",
+      "icon": "download",
+      "color": "#64B5F6",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+shift+right"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Show snap layouts",
+      "icon": "list",
+      "color": "#64B5F6",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+z"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Maximize window",
+      "icon": "plus",
+      "color": "#64B5F6",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+up"
+        }
+      ]
+    },
+    {
+      "group": "Window management",
+      "name": "Minimize window",
+      "icon": "minus",
+      "color": "#64B5F6",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+down"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Always on top",
+      "icon": "upload",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+ctrl+t"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Color picker",
+      "icon": "target",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+shift+c"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Extract text (OCR)",
+      "icon": "search",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+shift+t"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Paste special",
+      "icon": "edit",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+shift+v"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Paste plain text",
+      "icon": "edit",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+win+alt+v"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Command palette",
+      "icon": "search",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+alt+space"
+        }
+      ]
+    },
+    {
+      "group": "PowerToys",
+      "name": "Workspaces",
+      "icon": "folder",
+      "color": "#A78BFA",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "win+ctrl+grave"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Teams · share content",
+      "icon": "upload",
+      "color": "#5B5FC7",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+e"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Teams · raise hand",
+      "icon": "upload",
+      "color": "#5B5FC7",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+k"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Teams · leave call",
+      "icon": "close",
+      "color": "#F06A6A",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+h"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Zoom · share screen",
+      "icon": "upload",
+      "color": "#2D8CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "alt+s"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Zoom · raise hand",
+      "icon": "upload",
+      "color": "#2D8CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "alt+y"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Zoom · chat",
+      "icon": "edit",
+      "color": "#2D8CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "alt+h"
+        }
+      ]
+    },
+    {
+      "group": "Meetings",
+      "name": "Zoom · end / leave",
+      "icon": "close",
+      "color": "#F06A6A",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "alt+q"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Command palette",
+      "icon": "search",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+p"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Quick open file",
+      "icon": "search",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+p"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Integrated terminal",
+      "icon": "list",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+grave"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Source control",
+      "icon": "refresh",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+g"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Run build task",
+      "icon": "play",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+b"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Show problems",
+      "icon": "target",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+m"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Start debugging",
+      "icon": "play",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "f5"
+        }
+      ]
+    },
+    {
+      "group": "VS Code",
+      "name": "Format document",
+      "icon": "ok",
+      "color": "#23A8F2",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "shift+alt+f"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Show changes",
+      "icon": "edit",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+1"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Show history",
+      "icon": "list",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+2"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Switch branch",
+      "icon": "refresh",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+b"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Pull",
+      "icon": "download",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+p"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Push",
+      "icon": "upload",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+p"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Open terminal",
+      "icon": "list",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+grave"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Open in Explorer",
+      "icon": "folder",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+f"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Open in editor",
+      "icon": "edit",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+a"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Show pull request",
+      "icon": "upload",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+r"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Update from main branch",
+      "icon": "refresh",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+u"
+        }
+      ]
+    },
+    {
+      "group": "GitHub Desktop",
+      "name": "Stash changes",
+      "icon": "download",
+      "color": "#8B7CFF",
+      "actions": [
+        {
+          "type": "hotkey",
+          "keys": "ctrl+shift+s"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "name": "Daily control",
+      "description": "Audio, apps, AI tools, screenshots, windows and virtual desktops.",
+      "profile": {
+        "match": [],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Mute / unmute",
+              "icon": "minus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumemute"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Volume -",
+              "icon": "minus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumedown"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Volume +",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumeup"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Play / pause",
+              "icon": "play",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "playpause"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "System",
+              "icon": "settings",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "page",
+                  "page": "system"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Apps",
+              "icon": "folder",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "page",
+                  "page": "apps"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Start Codex",
+              "icon": "target",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k codex"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Start Claude",
+              "icon": "bolt",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Open ZCode",
+              "icon": "play",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" \"%LOCALAPPDATA%\\Programs\\ZCode\\ZCode.exe\""
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "VS Code",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "code"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Terminal",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "wt.exe"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Explorer",
+              "icon": "folder",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "explorer.exe"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Screenshot",
+              "icon": "bolt",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+s"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Clipboard history",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+v"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Task view",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+tab"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Prev desktop",
+              "icon": "upload",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+left"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Next desktop",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+right"
+                }
+              ]
+            }
+          ],
+          "system": [
+            {
+              "id": 1,
+              "label": "Lock PC",
+              "icon": "stop",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+l"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Tasks",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+esc"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Show desktop",
+              "icon": "home",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+d"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Windows search",
+              "icon": "search",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Quick settings",
+              "icon": "settings",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+a"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Notifications",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+n"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "New desktop",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+d"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Close desktop",
+              "icon": "close",
+              "color": "#FFB067",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+f4"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Snap left",
+              "icon": "upload",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+left"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Snap right",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+right"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Maximize",
+              "icon": "upload",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+up"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Minimize",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+down"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Settings",
+              "icon": "settings",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "ms-settings:"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Calculator",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "calc.exe"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Emoji",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+period"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Microphone",
+              "icon": "wifi",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+alt+k"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Screenshot",
+              "icon": "bolt",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+s"
+                }
+              ]
+            }
+          ],
+          "apps": [
+            {
+              "id": 1,
+              "label": "Browser",
+              "icon": "wifi",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "https://www.google.com"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "VS Code",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "code"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Terminal",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "wt.exe"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Explorer",
+              "icon": "folder",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "explorer.exe"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Calculator",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "calc.exe"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Notepad",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "notepad.exe"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "GitHub",
+              "icon": "wifi",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "https://github.com"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "ChatGPT",
+              "icon": "target",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "https://chatgpt.com"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Codex docs",
+              "icon": "target",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "https://developers.openai.com/codex"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Claude docs",
+              "icon": "bolt",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "https://code.claude.com/docs"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "ZCode docs",
+              "icon": "play",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "https://zcode.z.ai/en/docs"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "New tab",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+t"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Close tab",
+              "icon": "close",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+w"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Reopen tab",
+              "icon": "refresh",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+t"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Previous tab",
+              "icon": "upload",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+tab"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Next tab",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+tab"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Find",
+              "icon": "search",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+f"
+                }
+              ]
+            }
+          ]
+        },
+        "pinned": [
+          {
+            "id": 18,
+            "label": "Home",
+            "icon": "home",
+            "color": "#64B5F6",
+            "actions": [
+              {
+                "type": "page",
+                "page": "main"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Windows control",
+      "description": "System, windows, media and clipboard",
+      "profile": {
+        "match": [],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Lock PC",
+              "icon": "stop",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+l"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Desktop",
+              "icon": "home",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+d"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Tasks",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+esc"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Explorer",
+              "icon": "folder",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "explorer.exe"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Settings",
+              "icon": "settings",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "ms-settings:"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Calculator",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "calc.exe"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Screenshot",
+              "icon": "bolt",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+s"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Mute",
+              "icon": "minus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumemute"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Vol -",
+              "icon": "minus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumedown"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Vol +",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumeup"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Play/pause",
+              "icon": "play",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "playpause"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Previous",
+              "icon": "loop",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "mediaprev"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Next",
+              "icon": "refresh",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "medianext"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Cut",
+              "icon": "close",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+x"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Copy",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+c"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Paste",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+v"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Browser",
+      "description": "Tabs, navigation, bookmarks, history and developer tools",
+      "profile": {
+        "match": [
+          "chrome.exe",
+          "msedge.exe",
+          "firefox.exe"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "New tab",
+              "icon": "lc:e13d",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+t"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Close tab",
+              "icon": "lc:e1b2",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+w"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Reopen tab",
+              "icon": "lc:e2a1",
+              "color": "#FFB74D",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+t"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Previous tab",
+              "icon": "lc:e06e",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+tab"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Next tab",
+              "icon": "lc:e06f",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+tab"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Address bar",
+              "icon": "lc:e0e8",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+l"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Back",
+              "icon": "lc:e048",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+left"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Forward",
+              "icon": "lc:e049",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+right"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Refresh",
+              "icon": "lc:e149",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+r"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Hard refresh",
+              "icon": "lc:e148",
+              "color": "#FFB74D",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+r"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Find",
+              "icon": "lc:e151",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+f"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Bookmark",
+              "icon": "lc:e176",
+              "color": "#FFB74D",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+d"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Incognito",
+              "icon": "lc:e0bb",
+              "color": "#B388FF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+n"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "History",
+              "icon": "lc:e1f5",
+              "color": "#90A4AE",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+h"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Downloads",
+              "icon": "lc:e0b2",
+              "color": "#90A4AE",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+j"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Developer",
+              "icon": "lc:e093",
+              "color": "#B388FF",
+              "actions": [
+                {
+                  "type": "folder",
+                  "page": "developer"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Play / pause",
+              "icon": "lc:e13c",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "playpause"
+                }
+              ]
+            }
+          ],
+          "developer": [
+            {
+              "id": 1,
+              "label": "DevTools",
+              "icon": "lc:e093",
+              "color": "#B388FF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "f12"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Inspect",
+              "icon": "lc:e120",
+              "color": "#B388FF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+c"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Console",
+              "icon": "lc:e20a",
+              "color": "#B388FF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+j"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "View source",
+              "icon": "lc:e0c3",
+              "color": "#90A4AE",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+u"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Zoom in",
+              "icon": "lc:e1b6",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+equals"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Zoom out",
+              "icon": "lc:e1b7",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+minus"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Reset zoom",
+              "icon": "lc:e537",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+0"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Full screen",
+              "icon": "lc:e112",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "f11"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Print",
+              "icon": "lc:e141",
+              "color": "#90A4AE",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+p"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Save page",
+              "icon": "lc:e14d",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+s"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Bookmarks bar",
+              "icon": "lc:e060",
+              "color": "#FFB74D",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+b"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Task manager",
+              "icon": "lc:e0a9",
+              "color": "#90A4AE",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "shift+escape"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Clear data",
+              "icon": "lc:e18e",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+delete"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Back",
+              "icon": "lc:e06e",
+              "color": "#64B5F6",
+              "actions": [
+                {
+                  "type": "back"
+                }
+              ]
+            }
+          ]
+        },
+        "pinned": [
+          {
+            "id": 18,
+            "label": "Home",
+            "icon": "lc:e0f5",
+            "color": "#64B5F6",
+            "actions": [
+              {
+                "type": "home"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Meetings",
+      "description": "Complete meeting surface for Teams, Zoom and Discord",
+      "profile": {
+        "match": [
+          "teams.exe",
+          "zoom.exe",
+          "discord.exe"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Teams mic",
+              "icon": "minus",
+              "color": "#5B5FC7",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+m"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Teams camera",
+              "icon": "target",
+              "color": "#5B5FC7",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+o"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Teams share",
+              "icon": "upload",
+              "color": "#5B5FC7",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+e"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Teams hand",
+              "icon": "upload",
+              "color": "#5B5FC7",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+k"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Teams leave",
+              "icon": "close",
+              "color": "#F06A6A",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+h"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Zoom mic",
+              "icon": "minus",
+              "color": "#2D8CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+a"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Zoom camera",
+              "icon": "target",
+              "color": "#2D8CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+v"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Zoom share",
+              "icon": "upload",
+              "color": "#2D8CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+s"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Zoom hand",
+              "icon": "upload",
+              "color": "#2D8CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+y"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Zoom chat",
+              "icon": "edit",
+              "color": "#2D8CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+h"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Zoom leave",
+              "icon": "close",
+              "color": "#F06A6A",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+q"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Discord mic",
+              "icon": "minus",
+              "color": "#5865F2",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+m"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Discord audio",
+              "icon": "minus",
+              "color": "#5865F2",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+d"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Screenshot",
+              "icon": "target",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+s"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Mute / unmute",
+              "icon": "minus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumemute"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Volume -",
+              "icon": "minus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumedown"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Volume +",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "volumeup"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "Always on top",
+              "icon": "upload",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+t"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "VS Code",
+      "description": "Coding, search, terminal and Git",
+      "profile": {
+        "match": [
+          "code.exe",
+          "cursor.exe"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Save",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+s"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Command",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+p"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Terminal",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+grave"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Find file",
+              "icon": "search",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+p"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Search project",
+              "icon": "search",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+f"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Format",
+              "icon": "ok",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "shift+alt+f"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Rename",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "f2"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Go to definition",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "f12"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Back",
+              "icon": "upload",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+left"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Forward",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "alt+right"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Comment",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+slash"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Problems",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+m"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Source control",
+              "icon": "folder",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+g"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Run / debug",
+              "icon": "play",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "f5"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Stop debug",
+              "icon": "stop",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "shift+f5"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Screenshot",
+              "icon": "bolt",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+s"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Task view",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+tab"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "Explorer",
+              "icon": "folder",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "open",
+                  "target": "explorer.exe"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Codex",
+      "description": "Start, resume, review and control Codex CLI",
+      "profile": {
+        "match": [
+          "process:codex.exe",
+          "title:codex"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Codex $(agent:codex)",
+              "icon": "play",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k codex"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Continue",
+              "icon": "refresh",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k codex resume --last"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "New chat",
+              "icon": "plus",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/new"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Compact",
+              "icon": "download",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/compact"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Resume",
+              "icon": "refresh",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/resume"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Review",
+              "icon": "ok",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/review"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Show diff",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/diff"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Model",
+              "icon": "settings",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/model"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Reasoning",
+              "icon": "bolt",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/reasoning"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Plan mode",
+              "icon": "list",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/plan"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Status",
+              "icon": "wifi",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/status"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Set goal",
+              "icon": "target",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/goal "
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Project init",
+              "icon": "folder",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/init"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Fork chat",
+              "icon": "loop",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/fork"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Side chat",
+              "icon": "edit",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/side"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Cancel",
+              "icon": "stop",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+c"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Send",
+              "icon": "upload",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "History",
+              "icon": "refresh",
+              "color": "#35D07F",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+r"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Claude Code",
+      "description": "Start, continue and control Claude Code from the terminal",
+      "profile": {
+        "match": [
+          "process:claude.exe",
+          "title:claude"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Claude $(agent:claude)",
+              "icon": "play",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Continue",
+              "icon": "refresh",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude -c"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Resume",
+              "icon": "folder",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" wt.exe -w 0 nt -d \"%CD%\" cmd.exe /k claude -r"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Clear context",
+              "icon": "close",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/clear"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Compact",
+              "icon": "download",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/compact"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Context",
+              "icon": "list",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/context"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Help",
+              "icon": "help",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/help"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Project init",
+              "icon": "folder",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/init"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Model",
+              "icon": "settings",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/model"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Permissions",
+              "icon": "lock",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/permissions"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Plan mode",
+              "icon": "list",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/plan"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Status",
+              "icon": "wifi",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/status"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Set goal",
+              "icon": "target",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/goal "
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Security",
+              "icon": "ok",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/security-review"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Tasks",
+              "icon": "list",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/tasks"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Cancel",
+              "icon": "stop",
+              "color": "#FF7070",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+c"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Send",
+              "icon": "upload",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "History",
+              "icon": "refresh",
+              "color": "#E69A62",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+r"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ZCode",
+      "description": "Official ZCode shortcuts, goals and context management",
+      "profile": {
+        "match": [
+          "zcode.exe"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "ZCode $(agent:zcode)",
+              "icon": "play",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "shell",
+                  "command": "start \"\" \"%LOCALAPPDATA%\\Programs\\ZCode\\ZCode.exe\""
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "New task",
+              "icon": "plus",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+n"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Commands",
+              "icon": "settings",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+k"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Model",
+              "icon": "settings",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+m"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Thinking level",
+              "icon": "bolt",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+t"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Run mode",
+              "icon": "loop",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "shift+tab"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Terminal",
+              "icon": "list",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+j"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Side panel",
+              "icon": "folder",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+b"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Right panel",
+              "icon": "folder",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+alt+b"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Find",
+              "icon": "search",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+f"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Back",
+              "icon": "loop",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+lbracket"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Forward",
+              "icon": "refresh",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+rbracket"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Previous chat",
+              "icon": "upload",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+lbracket"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Next chat",
+              "icon": "download",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+rbracket"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Set goal",
+              "icon": "target",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/goal "
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Compact",
+              "icon": "download",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "text",
+                  "text": "/compact"
+                },
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Select / send",
+              "icon": "ok",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "enter"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "Close menu",
+              "icon": "close",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "esc"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GitHub Desktop",
+      "description": "Pull, push, branches, history and repository tools",
+      "profile": {
+        "match": [
+          "githubdesktop.exe"
+        ],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Changes",
+              "icon": "edit",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+1"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "History",
+              "icon": "list",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+2"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Branch",
+              "icon": "refresh",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+b"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "Pull",
+              "icon": "download",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+p"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Push",
+              "icon": "upload",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+p"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Terminal",
+              "icon": "list",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+grave"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Explorer",
+              "icon": "folder",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+f"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Editor",
+              "icon": "edit",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+a"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "Pull request",
+              "icon": "upload",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+r"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "Update branch",
+              "icon": "refresh",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+u"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Stash",
+              "icon": "download",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+s"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "New branch",
+              "icon": "plus",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+n"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Compare",
+              "icon": "search",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+b"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Merge",
+              "icon": "ok",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+m"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Repo on GitHub",
+              "icon": "upload",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+shift+g"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "New issue",
+              "icon": "plus",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+i"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Settings",
+              "icon": "settings",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+comma"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "Fullscreen",
+              "icon": "target",
+              "color": "#8B7CFF",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "f11"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PowerToys",
+      "description": "Windows tools, window flow, OCR and advanced pasting",
+      "profile": {
+        "match": [],
+        "pages": {
+          "main": [
+            {
+              "id": 1,
+              "label": "Command palette",
+              "icon": "search",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+alt+space"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "label": "Always on top",
+              "icon": "upload",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+t"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "label": "Color picker",
+              "icon": "target",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+c"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "label": "OCR text",
+              "icon": "search",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+t"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "label": "Paste special",
+              "icon": "edit",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+v"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "label": "Plain text",
+              "icon": "edit",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "ctrl+win+alt+v"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "label": "Workspaces",
+              "icon": "folder",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+grave"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "label": "Snap layouts",
+              "icon": "list",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+z"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "label": "To left screen",
+              "icon": "upload",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+left"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "label": "To right screen",
+              "icon": "download",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+right"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "label": "Maximize",
+              "icon": "plus",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+up"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "label": "Minimize",
+              "icon": "minus",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+down"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "label": "Clipboard history",
+              "icon": "list",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+v"
+                }
+              ]
+            },
+            {
+              "id": 14,
+              "label": "Task view",
+              "icon": "list",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+tab"
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "label": "Prev desktop",
+              "icon": "upload",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+left"
+                }
+              ]
+            },
+            {
+              "id": 16,
+              "label": "Next desktop",
+              "icon": "download",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+ctrl+right"
+                }
+              ]
+            },
+            {
+              "id": 17,
+              "label": "Screenshot",
+              "icon": "target",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+shift+s"
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "label": "Emoji",
+              "icon": "ok",
+              "color": "#A78BFA",
+              "actions": [
+                {
+                  "type": "hotkey",
+                  "keys": "win+period"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "page_templates": [
+    {
+      "name": "Meetings",
+      "description": "Teams: mute, camera, share, hand, leave",
+      "page": [
+        {
+          "id": 1,
+          "label": "Mute",
+          "icon": "lc:e119",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+m"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "label": "Camera",
+          "icon": "lc:e1a5",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+o"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "label": "Share",
+          "icon": "lc:e14f",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+e"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "label": "Hand",
+          "icon": "lc:e1d7",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+k"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "label": "Leave",
+          "icon": "lc:e138",
+          "color": "#FF7070",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+h"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "label": "Volume +",
+          "icon": "lc:e1ab",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "volumeup"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "label": "Volume -",
+          "icon": "lc:e1aa",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "volumedown"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "label": "System mute",
+          "icon": "lc:e1ac",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "volumemute"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#A3B2BC",
+          "actions": [
+            {
+              "type": "back"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Coding",
+      "description": "VS Code: run, build, terminal, search, format",
+      "page": [
+        {
+          "id": 1,
+          "label": "Run",
+          "icon": "lc:e13c",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "f5"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "label": "Stop",
+          "icon": "lc:e167",
+          "color": "#FF7070",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "shift+f5"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "label": "Build",
+          "icon": "lc:e0ec",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+b"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "label": "Terminal",
+          "icon": "lc:e181",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+grave"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "label": "Find in files",
+          "icon": "lc:e0cb",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+f"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "label": "Format",
+          "icon": "lc:e357",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "shift+alt+f"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "label": "Commands",
+          "icon": "lc:e09a",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+p"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "label": "Open file",
+          "icon": "lc:e151",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+p"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#A3B2BC",
+          "actions": [
+            {
+              "type": "back"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "description": "Play, skip, volume and mute",
+      "page": [
+        {
+          "id": 1,
+          "label": "Previous",
+          "icon": "lc:e15f",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "mediaprev"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "label": "Play / pause",
+          "icon": "lc:e13c",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "playpause"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "label": "Next",
+          "icon": "lc:e160",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "medianext"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "label": "Stop",
+          "icon": "lc:e167",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "mediastop"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "label": "Volume +",
+          "icon": "lc:e1ab",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "volumeup"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "label": "Volume -",
+          "icon": "lc:e1aa",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "volumedown"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "label": "Mute",
+          "icon": "lc:e1ac",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "volumemute"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#A3B2BC",
+          "actions": [
+            {
+              "type": "back"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Browser",
+      "description": "Chrome and Edge: tabs, navigation, reload",
+      "page": [
+        {
+          "id": 1,
+          "label": "New tab",
+          "icon": "lc:e13d",
+          "color": "#F2B94B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+t"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "label": "Close tab",
+          "icon": "lc:e1b2",
+          "color": "#F2B94B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+w"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "label": "Reopen tab",
+          "icon": "lc:e148",
+          "color": "#F2B94B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+shift+t"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "alt+left"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "label": "Forward",
+          "icon": "lc:e049",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "alt+right"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "label": "Reload",
+          "icon": "lc:e149",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "f5"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "label": "Bookmark",
+          "icon": "lc:e060",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+d"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "label": "Find",
+          "icon": "lc:e151",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "ctrl+f"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#A3B2BC",
+          "actions": [
+            {
+              "type": "back"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OBS",
+      "description": "Record, stream, replay and the scene. Turn on the OBS plugin in More → Plugins first.",
+      "page": [
+        {
+          "id": 1,
+          "label": "Record",
+          "icon": "lc:e345",
+          "color": "#64B5F6",
+          "status": {
+            "var": "obs.recording",
+            "colors": {
+              "ON": "#FF7070"
+            }
+          },
+          "actions": [
+            {
+              "type": "plugin",
+              "plugin": "obs",
+              "command": "record"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "label": "Stream",
+          "icon": "lc:e404",
+          "color": "#64B5F6",
+          "status": {
+            "var": "obs.streaming",
+            "colors": {
+              "ON": "#FF7070"
+            }
+          },
+          "actions": [
+            {
+              "type": "plugin",
+              "plugin": "obs",
+              "command": "stream"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "label": "Pause",
+          "icon": "lc:e07f",
+          "color": "#64B5F6",
+          "status": {
+            "var": "obs.paused",
+            "colors": {
+              "ON": "#FFB74D"
+            }
+          },
+          "actions": [
+            {
+              "type": "plugin",
+              "plugin": "obs",
+              "command": "pause"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "label": "Save replay",
+          "icon": "lc:e147",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "plugin",
+              "plugin": "obs",
+              "command": "replay"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "label": "Virtual cam",
+          "icon": "lc:e205",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "plugin",
+              "plugin": "obs",
+              "command": "virtualcam"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "label": "Transition",
+          "icon": "lc:e417",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "plugin",
+              "plugin": "obs",
+              "command": "transition"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "label": "$(var:obs.scene)",
+          "icon": "lc:e29b",
+          "color": "#35D07F",
+          "actions": []
+        },
+        {
+          "id": 17,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#A3B2BC",
+          "actions": [
+            {
+              "type": "back"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Farming Simulator",
+      "description": "FS25 default keys: tools, cruise, worker, map",
+      "page": [
+        {
+          "id": 1,
+          "label": "Enter / exit",
+          "icon": "lc:e10d",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "e"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "label": "Attach",
+          "icon": "lc:e102",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "q"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "label": "Lower / raise",
+          "icon": "lc:e046",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "v"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "label": "Tool on / off",
+          "icon": "lc:e140",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "b"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "label": "Fold",
+          "icon": "lc:e43c",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "x"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "label": "Tool group",
+          "icon": "lc:e529",
+          "color": "#FFB74D",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "g"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "label": "Cruise",
+          "icon": "lc:e1bf",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "3"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "label": "Cruise -",
+          "icon": "lc:e07e",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "1"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "label": "Cruise +",
+          "icon": "lc:e081",
+          "color": "#64B5F6",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "2"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "label": "Lights",
+          "icon": "lc:e1c2",
+          "color": "#F2B94B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "f"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "label": "Worker",
+          "icon": "lc:e0ee",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "h"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "label": "Unload",
+          "icon": "lc:e455",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "i"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "label": "Refill",
+          "icon": "lc:e2af",
+          "color": "#4DD0E1",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "r"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "label": "Next vehicle",
+          "icon": "lc:e504",
+          "color": "#58E09B",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "tab"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "label": "Camera",
+          "icon": "lc:e1a5",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "c"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "label": "Map",
+          "icon": "lc:e110",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "9"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "label": "Back",
+          "icon": "lc:e048",
+          "color": "#A3B2BC",
+          "actions": [
+            {
+              "type": "back"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "label": "Shop",
+          "icon": "lc:e15c",
+          "color": "#B388FF",
+          "actions": [
+            {
+              "type": "hotkey",
+              "keys": "p"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

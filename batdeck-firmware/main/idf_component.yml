@@ -1,0 +1,16 @@
+dependencies:
+  waveshare/esp32_p4_wifi6_touch_lcd_4_3:
+    version: "==1.0.1"
+    rules:
+      - if: "target in [esp32p4]"
+  idf: ">=6.1,<6.2"
+  espressif/cjson: "^1.7.19"
+  lvgl/lvgl:
+    version: 9.6.*
+    public: true
+  espressif/esp_lcd_jd9165:
+    version: "*"
+    rules:
+      - if: "target in [esp32p4]"
+  espressif/esp_lvgl_port: "^2.9.0"
+  espressif/esp_lcd_touch_gt911: "^1"

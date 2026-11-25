@@ -1,0 +1,126 @@
+<style>
+.landscape{stroke:none}
+body{background:#20252b;color:#25282d}.screen{background:#e8e9eb;border-radius:20px;box-shadow:0 25px 90px #0005}.header{background:#e8e9eb;border:0}.nav{background:#f4f4f5;border-color:transparent;color:#4d545c;border-radius:50%}.nav:hover{background:#fff}.connection{color:#6b747b}.connection i{background:#69a87c}.header h1{font-size:21px;color:#292c30}.key,.metric,.channel{background:#fff;border:0;border-radius:17px;color:#25282d}.key:hover{background:#f4f5f6}.key:active,.key.pressed{background:#e0ece5}.metric .name{color:#6b7178}.metric strong{font-weight:650}.meter{background:#eceef0}.channel-mute{background:#f3f4f6;border-color:#e2e5e8;color:#66727b}.channel-name{color:#515a63}.dot:before{background:#b5babf}.dot.active:before{background:#545c65}.toast{background:#303b41;color:white}.review{color:#c4cbd1}.review a{color:#e7edf1}.dashboard-light{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px}.widget{background:white;border-radius:18px;min-width:0;overflow:hidden;padding:16px;color:#2c3035}.widget h2{font-size:14px;margin:0;font-weight:650}.widget .muted{color:#838a91;font-size:12px}.media{grid-column:span 3;grid-row:span 2;padding:0;position:relative;background:#352b42;color:#fff}.landscape{width:100%;height:100%;position:absolute;inset:0}.media-copy{position:absolute;left:18px;right:18px;bottom:17px}.media-copy h2{font-size:23px;letter-spacing:-.02em}.media-copy .muted{color:#f0e4d9}.media-top{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:9px;font-size:13px}.round-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffffff25}.transport{display:flex;align-items:center;justify-content:center;gap:23px;margin-top:20px}.transport button{border:0;background:none;color:#fff;display:grid;place-items:center;padding:5px}.transport .play{background:#fff;color:#38323d;border-radius:50%;width:38px;height:38px}.transport svg{width:20px;height:20px}.clock-card{grid-column:span 3;display:flex;align-items:center;gap:19px;padding:14px 19px}.analogue{width:82px;height:82px;flex-shrink:0}.time{font-size:37px;font-weight:650;letter-spacing:-.045em;line-height:1.1}.date{font-size:12px;font-weight:600;margin-top:7px;color:#6e747b}.stats-card{grid-column:span 3;display:flex;align-items:center;gap:17px;padding:14px 18px}.cpu-badge{width:58px;height:58px;display:grid;place-items:center;background:#e6eff5;border-radius:50%;color:#6b8fa3;flex-shrink:0}.cpu-value{font-size:33px;font-weight:650;letter-spacing:-.04em}.mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-left:auto;text-align:center}.mini-stats span{font-size:11px;color:#81878e}.mini-stats strong{font-size:17px;display:block;margin-top:7px;font-weight:650}.bottom-widget{grid-column:span 2;padding:14px 15px;display:flex;flex-direction:column;justify-content:space-between}.widget-head{display:flex;align-items:center;gap:9px}.pastel{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}.pastel svg{width:19px;height:19px}.warm{background:#fff1d0;color:#c69d24}.purple{background:#eee7f7;color:#8b6bad}.green{background:#e6f1e6;color:#5d9260}.widget-head h2{font-size:14px}.widget-head small{display:block;font-size:11px;color:#81878e;margin-top:3px}.widget-range{width:100%;height:22px;margin:7px 0 0;accent-color:#dfb633;touch-action:none}.purple-range{accent-color:#a388c1}.shortcut-card{border:0;text-align:left;background:#e3eedf;cursor:pointer}.shortcut-card:hover{background:#d6e7d0}.shortcut-bottom{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:650}.shortcut-bottom svg{width:19px;height:19px}.light-tag{background:#eef2f5;color:#718390;border-radius:12px;padding:4px 8px;font-size:10px}
+</style>
+<script>
+const lightRenderBase=render;order.unshift('Dashboard');order[order.indexOf('Home')]='Shortcuts';
+render=function(){
+ if(current==='Shortcuts'){current='Home';lightRenderBase();current='Shortcuts';title.textContent='Shortcuts';}
+ else lightRenderBase();
+ dots.innerHTML=order.map(p=>`<button class="dot ${p===(current==='Status'?'Dashboard':current)?'active':''}" data-page="${p}" aria-label="${p}" title="${p}"></button>`).join('');
+ if(current==='Status'){viewport.querySelector('.status-home')?.remove();return;}
+ if(current!=='Dashboard')return;
+ viewport.innerHTML=`<section class="page dashboard-light">
+ <article class="widget media">
+ <svg class="landscape" viewBox="0 0 400 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#342638"/><stop offset="1" stop-color="#af725b"/></linearGradient></defs><rect width="400" height="280" fill="url(#sky)"/><circle cx="283" cy="107" r="58" fill="#dfbb71" opacity=".68"/><path d="M0 180 65 126 122 166 191 135 261 188 327 150 400 173V280H0Z" fill="#675166"/><path d="m0 205 75-42 86 56 73-47 77 38 89-43v113H0Z" fill="#403344"/><path d="m0 228 93-26 83 38 110-25 114 9v56H0Z" fill="#282432"/></svg>
+ <div class="media-top"><span class="round-icon">♫</span>Now playing</div>
+ <div class="media-copy"><h2>Late night radio</h2><span class="muted">Your desktop soundtrack</span><div class="transport"><button aria-label="Previous track">‹</button><button class="play" id="light-play" aria-label="Pause">${svg('pause')}</button><button aria-label="Next track">›</button></div></div></article>
+ <article class="widget clock-card"><svg class="analogue" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="#f8f9fa"/>${Array.from({length:12},(_,i)=>`<path d="M50 9v5" transform="rotate(${i*30} 50 50)" stroke="#87939d" stroke-width="2"/>`).join('')}<path d="M50 50 28 31M50 50 72 38" stroke="#6a8b9d" stroke-width="3.5" stroke-linecap="round"/><path d="M50 50V18" stroke="#d89887" stroke-width="1.5"/><circle cx="50" cy="50" r="3" fill="#6a8b9d"/></svg><div><div class="time" id="light-clock">10:08</div><div class="date" id="light-date">Sunday, 22 November</div></div></article>
+ <article class="widget stats-card"><div class="cpu-badge">${svg('apps')}</div><div><div class="cpu-value">24<span style="font-size:19px">%</span></div><span class="muted">CPU usage</span></div><div class="mini-stats"><div><span>RAM</span><strong>62%</strong></div><div><span>GPU</span><strong>18%</strong></div><div><span>Temp</span><strong>51°</strong></div></div></article>
+ <article class="widget bottom-widget"><div class="widget-head"><span class="pastel warm">☀</span><div><h2>Brightness</h2><small><output id="brightness-value">75</output>% · device</small></div></div><input class="widget-range" id="light-brightness" type="range" min="5" max="100" value="75" aria-label="Preview device brightness"></article>
+ <article class="widget bottom-widget volume-card"><div class="widget-head"><span class="pastel purple">♫</span><div><h2>Master volume</h2><small><output id="master-value">60</output>% · speaker</small></div></div><input class="widget-range purple-range" id="light-volume" type="range" min="0" max="100" value="60" aria-label="Preview master volume"></article>
+ <button class="widget bottom-widget shortcut-card" id="light-shortcuts"><div class="widget-head"><span class="pastel green">${svg('apps')}</span><h2>Your workspace</h2></div><div class="shortcut-bottom">Shortcuts ${svg('back')}</div></button>
+ </section>`;
+ const quickCard=document.querySelector('#light-brightness').closest('article');
+ quickCard.innerHTML=`<h2 class="quick-heading">Quick actions</h2><div class="quick-actions">
+ <button type="button" data-quick="Screenshot" aria-label="Screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z"/></svg><span>Screenshot</span></button>
+ <button type="button" data-quick="Show Desktop" aria-label="Show Desktop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 21h8m-4-5v5"/></svg><span>Desktop</span></button>
+ <button type="button" data-quick="Lock PC" aria-label="Lock PC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10h12v11H6zM8 10V6a4 4 0 0 1 8 0v4m-4 5v2"/></svg><span>Lock PC</span></button></div>`;
+ quickCard.querySelectorAll('[data-quick]').forEach(button=>button.onclick=()=>{toast.textContent=button.dataset.quick;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),850);});
+ document.querySelector('#light-volume').oninput=e=>document.querySelector('#master-value').textContent=e.target.value;
+ document.querySelector('#light-shortcuts').onclick=()=>navigate('Shortcuts','up');
+ document.querySelector('#light-play').onclick=e=>{const button=e.currentTarget;const paused=button.getAttribute('aria-label')==='Pause';button.setAttribute('aria-label',paused?'Play':'Pause');button.innerHTML=svg(paused?'play':'pause');};
+ viewport.querySelector('.analogue')?.remove();
+ const weather=document.createElement('div');weather.className='weather-compact';weather.setAttribute('aria-label','Bangalore weather sample: partly cloudy, 26 degrees Celsius');weather.title='Sample weather for layout review, not live data';
+ weather.innerHTML=`<div class="weather-reading"><svg viewBox="0 0 36 30" aria-hidden="true"><circle cx="23" cy="10" r="6" fill="#ddc584"/><path d="M23 1V0m0 20v-1M14 10h-2m22 0h-2M17 4l-1-1m14 14-1-1M30 3l-1 1" stroke="#ddc584" stroke-width="1.5" stroke-linecap="round"/><path d="M9 26a7 7 0 1 1 1-14 8 8 0 0 1 14 3 5.5 5.5 0 1 1 2 11Z" fill="#b8cadd"/></svg><strong>26°<span>C</span></strong></div><span class="weather-city">Bangalore</span>`;
+ viewport.querySelector('.clock-card').append(weather);
+ const now=new Date();document.querySelector('#light-clock').textContent=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(now);document.querySelector('#light-date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Kolkata'}).format(now);
+};
+document.querySelector('.review').innerHTML='Light Material exploration · inspired by MaxGramser’s Home Assistant ESP screens.<br>Click Shortcuts for your 12-key Home. Use vertical dots or ↑↓ to explore. Sample stats and media; sliders affect this preview only.<br><a href="batdeck-ui-preview.html">Compare the working dark design</a> · <a href="https://github.com/MaxGramser/homeassistant_espscreen">Design reference</a> · <a href="https://icons8.com/icons/color">Icons by Icons8</a>';
+navigate('Dashboard','down');
+history=[];
+document.querySelector('#home').onclick=()=>navigate('Dashboard','down');
+back=function(){if(current==='Status')navigate('Dashboard','down');else navigate(history.pop()||'Dashboard','down',false);};
+document.querySelector('#back').onclick=back;
+window.addEventListener('pointerup',e=>{if(current!=='Status'||!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(dx>50&&Math.abs(dx)>Math.abs(dy)){start=null;suppressUntil=performance.now()+350;navigate('Dashboard','right');e.stopImmediatePropagation();}},true);
+</script>
+<style id="material-grey">
+body{background:#131314;color:#e3e3e3}.screen{background:#1e1f20}.header{background:#1e1f20;border-bottom:1px solid #36383a}.header h1{color:#e3e3e3}.nav{background:#303134;color:#c4c7c5;border-color:transparent}.nav:hover{background:#3c4043}.connection{color:#aeb4b8}.connection i{background:#a8c7a0}.key,.metric,.channel,.widget{background:#2b2d30;color:#e3e3e3;border-color:#3c4043}.key:hover{background:#35383b}.key:active,.key.pressed{background:#41474d}.metric .name,.channel-name{color:#c4c7c5}.metric strong{color:#e3e3e3}.meter{background:#42464b}.channel-mute{background:#35383d;border-color:#4b5056;color:#c4c7c5}.channel-mute[aria-pressed=true]{background:#5b3b3b;color:#f2b8b5}.dot:before{background:#64696e}.dot.active:before{background:#a8c7fa}.toast{background:#d3e3fd;color:#1f303f}.widget .muted,.widget-head small{color:#b0b6bd}.media{background:#352b42;color:#fff}.media h2{color:#fff}.media-copy .muted{color:#e4d7d0}.clock-card .analogue circle:first-child{fill:#33373b}.time{color:#e3e3e3}.date{color:#b5bac1}.cpu-badge{background:#35434d;color:#aecbdc}.mini-stats span{color:#acb2b9}.mini-stats strong,.cpu-value{color:#e3e3e3}.warm{background:#514832;color:#e3c785}.purple{background:#473e56;color:#cfb9ed}.green{background:#354b3c;color:#b4d4b7}.shortcut-card{background:#343f37}.shortcut-card:hover{background:#3f5043}.widget-range{accent-color:#d8bd7f}.purple-range{accent-color:#c5aee0}.review{color:#aeb5bc}.review a{color:#a8c7fa}
+</style>
+<style>
+.clock-card{justify-content:center;text-align:center}.clock-card .time{font-size:48px;letter-spacing:-.04em}.clock-card .date{font-size:13px}
+.clock-card{justify-content:space-between;text-align:left;gap:10px;padding:16px 18px}.clock-card>div:first-of-type{min-width:0;flex:1}.clock-card .time{font-size:44px}.clock-card .date{font-size:11px;white-space:nowrap}.weather-compact{width:100px;flex-shrink:0;border-left:1px solid #484b50;padding-left:12px;text-align:center}.weather-reading{display:flex;align-items:center;justify-content:center;gap:5px}.weather-reading svg{width:32px;height:30px;stroke:none;flex-shrink:0}.weather-reading strong{font-size:24px;font-weight:650;letter-spacing:-.04em;white-space:nowrap}.weather-reading strong span{font-size:13px;font-weight:500;margin-left:1px}.weather-city{display:block;font-size:11px;color:#b0b6bd;margin-top:6px}.quick-heading{font-size:14px!important;font-weight:650!important}.quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:10px}.quick-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:9px 2px;border:0;border-radius:12px;background:#383c40;color:#d7dde2;min-width:0;transition:background .15s,transform .12s}.quick-actions button:hover{background:#454d53}.quick-actions button:active{transform:scale(.95)}.quick-actions button svg{width:23px;height:23px;color:#a8c7fa}.quick-actions button:nth-child(2) svg{color:#c5aee0}.quick-actions button:nth-child(3) svg{color:#a8c7a0}.quick-actions button span{font-size:10px;font-weight:600;white-space:nowrap}
+.widget-range{-webkit-appearance:none;appearance:none;height:30px;border:0;border-radius:15px;background:#514832;outline:none;cursor:pointer;margin:8px 0 0;overflow:visible}
+.purple-range{background:#473e56}.widget-range::-webkit-slider-runnable-track{height:30px;border-radius:15px;background:linear-gradient(90deg,#d8bd7f 0%,#d8bd7f var(--fill,75%),#514832 var(--fill,75%),#514832 100%)}
+.purple-range::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c5aee0 0%,#c5aee0 var(--fill,60%),#473e56 var(--fill,60%),#473e56 100%)}
+.widget-range::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:40px;margin-top:-5px;border-radius:3px;background:#f4e5b8;box-shadow:0 0 0 3px #2b2d30}
+.purple-range::-webkit-slider-thumb{background:#eedcff}.widget-range::-moz-range-track{height:30px;border-radius:15px;background:#514832}.widget-range::-moz-range-progress{height:30px;border-radius:15px;background:#d8bd7f}.purple-range::-moz-range-progress{background:#c5aee0}.widget-range::-moz-range-thumb{width:6px;height:40px;border:0;border-radius:3px;background:#f4e5b8}.dashboard .metric:last-child{grid-column:span 2}
+</style>
+<script>
+document.title='BATDECK · Material Grey preview';
+viewport.addEventListener('input',e=>{if(e.target.matches('.widget-range'))e.target.style.setProperty('--fill',e.target.value+'%');});
+document.querySelector('.review').innerHTML='Material Grey Dashboard · Quick actions + compact Bangalore weather.<br>Weather (26°C), stats and media are sample data. Quick actions and volume are preview-only.<br>Use vertical dots or ↑↓ to explore. Home returns to Dashboard.<br><a href="batdeck-ui-preview.html">Compare the previous dark design</a> · <a href="https://github.com/MaxGramser/homeassistant_espscreen">Layout reference</a> · <a href="https://icons8.com/icons/color">Icons by Icons8</a>';
+</script>
+<style>
+.layout-picker{display:flex;justify-content:center;gap:8px;margin-bottom:10px}
+.layout-picker button{background:#303134;color:#e3e3e3;border:1px solid #51565a;border-radius:20px;padding:7px 15px}
+.layout-picker [aria-pressed=true]{background:#d3e3fd;color:#18304b}
+.page.dashboard-light{
+    grid-template-columns:repeat(12,minmax(0,1fr));
+    grid-template-rows:120px 116px minmax(0,1fr);
+}
+.dashboard-light .media{grid-area:1 / 1 / 3 / 7}
+.dashboard-light .clock-card{grid-area:1 / 7 / 2 / 13}
+.dashboard-light .stats-card{grid-area:2 / 7 / 3 / 13}
+.dashboard-light .quick-card{grid-area:3 / 1 / 4 / 7}
+.dashboard-light .volume-card{grid-area:3 / 7 / 4 / 11}
+.dashboard-light .shortcut-card{grid-area:3 / 11 / 4 / 13;padding:12px;justify-content:center;gap:12px;align-items:center;text-align:center}
+.shortcut-card .widget-head{flex-direction:column}.shortcut-card .widget-head h2,.shortcut-bottom svg{display:none}
+.shortcut-bottom{font-size:14px}
+.quick-card .quick-actions{flex:1}.quick-actions button{gap:10px}.quick-actions button span{font-size:13px}
+.dashboard-light .media.compact{background:#2b2d30;display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:16px;padding:16px;color:#e3e3e3}
+.compact .landscape{position:static;width:110px;height:110px;border-radius:12px}
+.compact .media-top{display:none}.compact .media-copy{position:static}.compact .media-copy h2{font-size:19px}
+.media-copy .transport{margin-top:8px;gap:16px}.media-copy .progress{height:5px;border-radius:6px;background:#ffffff38;margin-top:10px;overflow:hidden}
+.progress i{display:block;width:38%;height:100%;background:#d3e3fd}.playback-time{display:flex;justify-content:space-between;font-size:11px;margin-top:4px;font-variant-numeric:tabular-nums}
+.media.backdrop .landscape{display:block;width:100%;height:100%}
+.media.backdrop:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#17131f66 0%,transparent 30%,#17131fee 100%);pointer-events:none}
+.backdrop .media-copy,.backdrop .media-top{z-index:1}
+
+.dashboard-light .media.compact{padding:20px;gap:16px;grid-template-columns:112px minmax(0,1fr);align-items:center}
+.compact .landscape{display:block;width:112px;height:112px;align-self:center}
+.compact .media-copy{min-width:0}.compact .media-copy h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-light .clock-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 18px}
+.clock-card .time{font-size:42px;line-height:1}.clock-card .date{margin-top:5px;white-space:normal;line-height:1.25}
+.dashboard-light .stats-card{display:grid;grid-template-columns:auto minmax(52px,1fr) minmax(0,1.65fr);align-items:center;gap:12px;padding:10px 18px}
+.stats-card .cpu-value{line-height:1.1}.stats-card .muted{display:block;line-height:1.25;margin-top:4px}
+.stats-card .cpu-badge{width:42px;height:42px}.stats-card .cpu-value{font-size:29px}
+.stats-card .mini-stats{width:100%;margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.mini-stats strong{white-space:nowrap}
+</style>
+<script>
+const renderDashboardComparison=render;
+let playerLayout='backdrop';
+render=function(){
+    renderDashboardComparison();
+    if(current!=='Dashboard')return;
+    viewport.querySelector('.quick-actions').closest('.widget').classList.add('quick-card');
+    viewport.querySelector('#light-shortcuts .widget-head h2').remove();
+    viewport.querySelector('.media').classList.add(playerLayout);
+    viewport.querySelector('.media-copy').insertAdjacentHTML('beforeend',
+        '<div class="progress" role="progressbar" aria-label="Sample playback progress" aria-valuenow="38"><i></i></div><div class="playback-time"><span>1:24</span><span>3:40</span></div>');
+};
+const layoutPicker=document.createElement('div');
+layoutPicker.className='layout-picker';
+layoutPicker.setAttribute('aria-label','Now Playing layouts');
+layoutPicker.innerHTML='<button type="button" data-layout="compact" aria-pressed="false">Compact player</button><button type="button" data-layout="backdrop" aria-pressed="true">Artwork backdrop</button>';
+document.querySelector('.review').prepend(layoutPicker);
+layoutPicker.addEventListener('click',event=>{
+    const button=event.target.closest('[data-layout]');
+    if(!button)return;
+    playerLayout=button.dataset.layout;
+    for(const item of layoutPicker.children)item.setAttribute('aria-pressed',String(item===button));
+    if(current==='Dashboard')render();else navigate('Dashboard');
+});
+render();
+</script>
