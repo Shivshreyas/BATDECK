@@ -184,7 +184,7 @@ def is_neutral_window(context):
         return True
     if exe == 'explorer.exe':
         return title in NEUTRAL_EXPLORER_TITLES
-    return exe in TESSERA_WINDOW_EXES and title.startswith('tessera')
+    return exe in TESSERA_WINDOW_EXES and title.startswith(('tessera', 'batdeck'))
 
 
 def real_app_exe(exe, child_exes):

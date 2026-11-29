@@ -38,8 +38,27 @@ try {
   const page = await context.newPage();
   page.on('pageerror', error => check(false, `no script error (${error.message})`));
   await page.goto(address);
+  await page.getByRole('heading', {name: 'Dashboard', exact: true}).waitFor();
+  check(await page.locator('#rail button').first().getAttribute('aria-label') === 'Dashboard', 'Dashboard is first in navigation');
+  await page.getByRole('button', {name: 'Edit dashboard'}).click();
+  await page.getByRole('checkbox', {name: 'CPU usage'}).uncheck();
+  await page.getByRole('button', {name: 'Save layout'}).click();
+  await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+  check(await page.locator('.batdeck-widget').filter({hasText: 'CPU usage'}).count() === 0, 'Dashboard saves hidden widgets');
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('.batdeck-widget').length === 5);
+  await page.locator('#editor-theme').selectOption('plum');
+  check(await page.locator('html').getAttribute('data-editor-theme') === 'plum', 'the color theme can be changed');
+  await page.locator('#editor-theme').selectOption('graphite');
+  await page.locator('#panel-status-open').click();
+  await page.locator('#panel-status').waitFor({state: 'visible'});
+  check(await page.locator('#panel-status-open').getAttribute('aria-expanded') === 'true', 'top bar opens connection details');
+  await page.keyboard.press('Escape');
+  await page.locator('#panel-status').waitFor({state: 'hidden'});
+  await page.getByRole('button', {name: 'Home', exact: true}).click();
   await page.waitForFunction(() => document.querySelectorAll('#deck-grid .deck-key').length === 18, null, {timeout: 20000});
-  check(true, 'the deck renders 18 keys');
+  const firstKey = await page.locator('#deck-grid .deck-key:visible').first().boundingBox();
+  check(firstKey?.width > 20 && firstKey?.height > 20, 'Home keys have a visible size after opening from Dashboard');
   check(await page.locator('#deck-grid .deck-key:not(.empty)').count() > 0, 'the default profile has keys on the deck');
 
   const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.textContent?.trim() || '');

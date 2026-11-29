@@ -107,7 +107,7 @@ def control_audio(target: str, operation: str = 'toggle', value: int | None = No
     _with_audio(apply)
 
 
-def read_mixer(pinned: list | None = None, mic: bool = True) -> list[dict]:
+def read_mixer(pinned: list | None = None, mic: bool = True, *, all_apps: bool = False) -> list[dict]:
     """The default speaker, up to three programs and the microphone. Raises OSError without audio.
 
     `pinned` names the programs to show (those that have a sound session right now); without it the programs that
@@ -129,7 +129,9 @@ def read_mixer(pinned: list | None = None, mic: bool = True) -> list[dict]:
             apps[name.lower()] = {'id': 'app:' + name, 'name': app_title(name), 'active': int(session.State) == 1,
                                   'level': round(volume.GetMasterVolume() * 100), 'muted': bool(volume.GetMute())}
         # Programs that are playing right now come first; the ones shown keep alphabetical order so they do not jump.
-        if pinned:
+        if all_apps:
+            chosen = sorted(apps.values(), key=lambda app: (not app['active'], app['name'].lower()))
+        elif pinned:
             wanted = [name.lower() for name in pinned][:MAX_APPS]
             chosen = [apps[name] for name in wanted if name in apps]
         else:
@@ -138,7 +140,8 @@ def read_mixer(pinned: list | None = None, mic: bool = True) -> list[dict]:
         faders = [{'id': 'speaker', 'name': 'Master', 'level': round(speaker.GetMasterVolumeLevelScalar() * 100),
                    'muted': bool(speaker.GetMute()), 'color': GREEN}]
         faders += [{'id': app['id'], 'name': app['name'], 'level': app['level'], 'muted': app['muted'],
-                    'color': APP_COLORS[index]} for index, app in enumerate(chosen)]
+                    'active': app['active'], 'color': APP_COLORS[index % len(APP_COLORS)]}
+                   for index, app in enumerate(chosen)]
         if mic and mic_end is not None:  # no microphone: the mixer shows the speaker and the programs only
             faders.append({'id': 'mic', 'name': 'Mic', 'level': round(mic_end.GetMasterVolumeLevelScalar() * 100),
                            'muted': bool(mic_end.GetMute()), 'mic': True, 'color': '#4DD0E1'})

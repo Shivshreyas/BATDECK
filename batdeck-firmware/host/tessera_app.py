@@ -584,6 +584,61 @@ class Editor:
             return state
 
     def command(self, command, data):
+        if command == 'editor-theme':
+            path = self.path.with_name('editor-theme.local.json')
+            allowed = ('graphite', 'ink', 'clay', 'plum')
+            with self.lock:
+                if 'theme' in data:
+                    theme = data['theme']
+                    if theme not in allowed:
+                        raise ValueError('Unknown editor theme')
+                    temporary = path.with_suffix('.tmp')
+                    temporary.write_text(json.dumps(theme), encoding='utf-8')
+                    temporary.replace(path)
+                else:
+                    try:
+                        theme = json.loads(path.read_text(encoding='utf-8'))
+                    except (OSError, ValueError):
+                        theme = None
+            return {'theme': theme if theme in allowed else None}
+        if command == 'editor-mixer':
+            from pc_state import check_audio
+            audio = load('audio')
+            operation = data.get('operation')
+            if operation is not None:
+                action = {'target': data.get('target'), 'op': operation}
+                if operation == 'volume':
+                    action['value'] = data.get('level')
+                if operation not in ('volume', 'mute', 'unmute'):
+                    raise ValueError('Choose volume, mute or unmute')
+                check_audio(action)
+                audio.control_audio(action['target'], operation, action.get('value'))
+            return {'channels': audio.read_mixer(all_apps=True) if IS_WINDOWS else audio.read_mixer()}
+        if command == 'editor-dashboard':
+            path = self.path.with_name('editor-dashboard.local.json')
+            ids = ('media', 'clock', 'cpu', 'gpu', 'memory', 'volume')
+            default = [{'id': key, 'visible': True} for key in ids]
+
+            def valid(value):
+                return (isinstance(value, list) and len(value) == len(ids)
+                        and all(isinstance(item, dict) and item.get('id') in ids
+                                and type(item.get('visible')) is bool for item in value)
+                        and len({item['id'] for item in value}) == len(ids))
+
+            with self.lock:
+                if 'widgets' in data:
+                    widgets = data['widgets']
+                    if not valid(widgets):
+                        raise ValueError('Invalid dashboard layout')
+                    temporary = path.with_suffix('.tmp')
+                    temporary.write_text(json.dumps(widgets), encoding='utf-8')
+                    temporary.replace(path)
+                else:
+                    try:
+                        widgets = json.loads(path.read_text(encoding='utf-8'))
+                    except (OSError, ValueError):
+                        widgets = default
+            return {'widgets': widgets if valid(widgets) else default}
         if command == 'firmware-preview':
             from firmware_preview import render
             return render(ROOT, data, self.status() if data.get('live') is True else None)

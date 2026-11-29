@@ -691,12 +691,12 @@ $('#gallery-add').onclick = addGalleryPage;
 /* The rail: the same four screens as the panel. Keys is the editor you know; the other three show what the panel
    shows, live, and let you choose what goes on them. */
 const RAIL = [
-  ['keys', 'Keys', '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>'],
+  ['keys', 'Home', '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>'],
   ['agents', 'Agents', '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>'],
   ['mixer', 'Mixer', '<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/>'],
   ['status', 'Status', '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>']
 ];
-let editorView = 'keys', hooksState = null;
+let editorView = 'dashboard', hooksState = null;
 function panelChoice() {
   return {agents: PANEL_AGENTS.map(a => a[0]), apps: [], mic: true, stats: PANEL_STATS.slice(0, PANEL_STATS_MAX).map(s => s[0]), ...(config?.panel || {})};
 }
@@ -713,10 +713,12 @@ function renderRail() {
   if (shown === railShown) return;
   railShown = shown;
   $('#rail').replaceChildren(
-    element('span', {class: 'rail-logo', 'aria-hidden': 'true'}),
-    ...((ids => (ids.includes('keys') ? ids : ['keys', ...ids]).map(id => RAIL.find(r => r[0] === id)).filter(Boolean))(choice.screens || RAIL.map(r => r[0]))).map(([id, name, path]) => {
+    ...[['dashboard', 'Dashboard', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/>'],
+      RAIL[0], ...(choice.screens || RAIL.map(row => row[0]))
+        .filter(id => id !== 'keys').map(id => RAIL.find(row => row[0] === id)).filter(Boolean)].map(([id, name, path]) => {
       const item = element('button', {class: 'rail-item' + (editorView === id ? ' on' : ''), type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(editorView === id), onclick: () => setEditorView(id)});
       item.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+      item.append(text('span', name));
       if (id === 'agents' && waiting && editorView !== 'agents') item.append(element('u', {class: 'rail-dot'}));
       return item;
     }),
@@ -740,8 +742,10 @@ function setEditorView(id) {
   editorView = id;
   $('#deck-view').hidden = id !== 'keys';
   $('#screens-view').hidden = id === 'keys';
+  if (id === 'keys') fitDevice();
   renderRail();
   if (id === 'agents') loadHooks();
+  if (id === 'mixer') refreshEditorMixer();
   renderScreen();
 }
 async function loadHooks() {
@@ -749,13 +753,221 @@ async function loadHooks() {
   if (editorView === 'agents') renderScreen();
 }
 const AGENT_STATE_TEXT = {working: 'Working', waiting: 'Waiting for you', idle: 'Idle'};
+let mixerChannels = [];
+let mixerError = '';
+let mixerBusy = null;
+let mixerPickerOpen = false;
+const mixerAppNames = new Map();
+const mixerAppId = channel => channel.id.startsWith('app:') ? channel.id.slice(4).toLowerCase() : '';
+
+async function refreshEditorMixer(change) {
+  if (mixerBusy) {
+    if (!change) return;
+    await mixerBusy.catch(() => {});
+    return refreshEditorMixer(change);
+  }
+  const request = api('command/editor-mixer', change || {});
+  mixerBusy = request;
+  try {
+    const {channels} = await request;
+    mixerChannels = channels;
+    mixerError = '';
+    for (const channel of channels) {
+      const app = mixerAppId(channel);
+      if (app) mixerAppNames.set(app, channel.name);
+    }
+  } catch (error) {
+    mixerError = error.message;
+    if (change) toast('Audio change failed. ' + error.message);
+    else mixerChannels = [];
+  } finally {
+    mixerBusy = null;
+    if (editorView === 'mixer') {
+      if (!change && document.activeElement?.closest('#screens-view')) return;
+      const focused = document.activeElement?.id;
+      renderScreen();
+      if (focused) document.getElementById(focused)?.focus();
+    }
+  }
+}
+function renderMixerChannels() {
+  const channels = element('div',{class:'batdeck-mixer-channels'});
+  if (!mixerChannels.length) {
+    channels.append(text('p',mixerError || 'Reading audio devices…','hint'));
+    return channels;
+  }
+  for (const channel of mixerChannels) {
+    const name = channel.name;
+    const output = text('span',channel.level + '%');
+    const slider = element('input',{type:'range', id:'mix-volume-'+channel.id, min:0,max:100,
+      value:channel.level,'aria-label':name+' volume',
+      oninput:event=>{output.textContent=event.target.value+'%';},
+      onchange:event=>refreshEditorMixer({target:channel.id,operation:'volume',level:Number(event.target.value)})});
+    const mute = button(channel.muted?'Unmute':'Mute',() => refreshEditorMixer({
+      target:channel.id,operation:channel.muted?'unmute':'mute',
+    }),'outline');
+    mute.id = 'mix-mute-' + channel.id;
+    mute.setAttribute('aria-label',(channel.muted?'Unmute ':'Mute ')+name);
+    mute.setAttribute('aria-pressed',String(channel.muted));
+    channels.append(element('div',{class:'batdeck-mixer-channel'},
+      element('div',{},text('strong',name),text('small',channel.id==='speaker'?'Speakers':
+        channel.id==='mic'?'Microphone':channel.active===false?'Idle':'Active')),
+      slider,output,mute));
+  }
+  return channels;
+}
+function renderMixerDeck(choice) {
+  const pins = choice.apps.map(name => name.toLowerCase());
+  const currentApps = mixerChannels.filter(channel => mixerAppId(channel));
+  const active = new Map(currentApps.map(channel => [mixerAppId(channel),channel]));
+  const names = new Map(mixerAppNames);
+  for (const pin of pins) if (!names.has(pin)) names.set(pin,pin.replace(/\.exe$/i,''));
+  const shown = pins.length
+    ? pins.map(pin => active.get(pin) || {name:names.get(pin),active:false,level:0})
+    : currentApps.filter(channel => channel.active!==false).slice(0,3);
+  const speaker = mixerChannels.find(channel => channel.id==='speaker') || {name:'Master',active:false};
+  const mic = choice.mic ? mixerChannels.find(channel => channel.id==='mic') || {name:'Mic',active:false} : null;
+  const remote = (dashboard.mixer || []).filter(channel => channel.id.startsWith('remote:')).slice(0,mic?3:4);
+  const available = 5-1-Number(!!mic)-remote.length;
+  const slots = [speaker,...remote,...shown.slice(0,available)];
+  while (slots.length<5-Number(!!mic)) slots.push(null);
+  if (mic) slots.push(mic);
+  const deck = element('div',{class:'batdeck-mixer-deck'},...slots.map(channel => channel
+    ? element('div',{class:'batdeck-mixer-slot'},
+      text('small',channel.active===false?'Idle':channel.muted?'Muted':channel.level+'%'),
+      element('meter',{min:0,max:100,value:channel.active===false||channel.muted?0:channel.level,'aria-label':channel.name+' level'}),
+      text('small',channel.name))
+    : element('div',{class:'batdeck-mixer-slot empty'},text('small','Empty'))));
+  const mode = element('select',{'aria-label':'App channels',onchange:event=>{
+    if (event.target.value==='active') {
+      mixerPickerOpen=false;
+      savePanel({apps:[]});
+    } else {
+      mixerPickerOpen=true;
+      renderScreen();
+      $('#mixer-app-picker input')?.focus();
+    }
+  }},element('option',{value:'active',selected:!pins.length&&!mixerPickerOpen},'Follow active apps'),
+    element('option',{value:'pinned',selected:!!pins.length||mixerPickerOpen},'Pinned apps'));
+  const picker = element('div',{id:'mixer-app-picker'},...Array.from(names,([id,name])=>{
+    const checked=pins.includes(id);
+    const box=element('input',{type:'checkbox',checked,disabled:!checked&&pins.length>=3,onchange:event=>{
+      const next=event.target.checked?[...pins,id]:pins.filter(pin=>pin!==id);
+      savePanel({apps:next});
+      document.getElementById('mix-pin-'+id)?.focus();
+    }});
+    box.id='mix-pin-'+id;
+    return element('label',{},box,text('span',name),text('small',active.get(id)?.active===true?'Active':'Idle'));
+  }));
+  picker.hidden=!mixerPickerOpen;
+  if (!names.size) picker.append(text('p','Play sound in an app to make it available here.','hint'));
+  const toggle=button(mixerPickerOpen?'Hide apps':'Choose apps',()=>{
+    mixerPickerOpen=!mixerPickerOpen;renderScreen();$('#mixer-picker-toggle')?.focus();
+  },'outline');
+  toggle.id='mixer-picker-toggle';
+  toggle.setAttribute('aria-expanded',String(mixerPickerOpen));
+  toggle.setAttribute('aria-controls','mixer-app-picker');
+  return element('div',{class:'batdeck-mixer-settings'},deck,element('label',{},text('span','App channels'),mode),toggle,picker);
+}
+const dashboardNames = {media:'Now playing', clock:'Clock', cpu:'CPU usage',
+  gpu:'GPU temperature', memory:'Memory', volume:'Master volume'};
+const defaultDashboardWidgets = () => Object.keys(dashboardNames).map(id => ({id, visible:true}));
+let dashboardWidgets = defaultDashboardWidgets();
+let dashboardDraft = null;
+let dashboardSaving = false;
+
+async function restoreDashboardWidgets() {
+  try {
+    const {widgets} = await api('command/editor-dashboard', {});
+    dashboardWidgets = widgets;
+    if (editorView === 'dashboard' && !dashboardDraft) renderScreen();
+  } catch { /* the default layout remains usable */ }
+}
+async function saveDashboardWidgets() {
+  if (!dashboardDraft || dashboardSaving) return;
+  dashboardSaving = true;
+  renderScreen();
+  try {
+    const {widgets} = await api('command/editor-dashboard', {widgets:dashboardDraft});
+    dashboardWidgets = widgets;
+    dashboardDraft = null;
+  } catch (error) {
+    showError(error);
+  } finally {
+    dashboardSaving = false;
+    if (editorView === 'dashboard') {
+      renderScreen();
+      $('#dashboard-edit')?.focus();
+    }
+  }
+}
 function renderScreen() {
   const area = $('#screens-view');
   if (editorView === 'keys') return;
   const choice = panelChoice(), vars = dashboard.variables || {}, running = dashboard.agents || {};
   const head = (title, note) => [text('h2', title), text('p', note, 'hint')];
   let body;
-  if (editorView === 'agents') {
+  if (editorView === 'dashboard') {
+    const stats = dashboard.stats || {};
+    const speaker = dashboard.mixer?.find(item => item.id === 'speaker');
+    const value = (id, unit) => stats[id] == null || stats[id] === '--' ? '—' : stats[id] + unit;
+    const values = {media:vars['pc:track'] || 'No media',
+      clock:vars.time || new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
+      cpu:value('cpu_load','%'), gpu:value('gpu_temp','°C'), memory:value('ram','%'),
+      volume:speaker?.muted ? 'Muted' : speaker ? speaker.level + '%' : '—'};
+    const preview = element('div', {class:'batdeck-widgets','aria-label':'Dashboard preview', tabindex:'-1'});
+    const drawWidgets = () => {
+      const visible = (dashboardDraft || dashboardWidgets).filter(item => item.visible);
+      preview.replaceChildren(...(visible.length ? visible.map(({id}) =>
+        element('article',{class:'batdeck-widget'},text('small',dashboardNames[id]),text('strong',values[id])))
+        : [text('p','Choose a widget to show it here.','hint')]));
+    };
+    drawWidgets();
+    const edit = button('Edit dashboard', () => {
+      dashboardDraft = dashboardWidgets.map(item => ({...item}));
+      renderScreen();
+      $('#dashboard-widget-options input')?.focus();
+    }, 'outline');
+    edit.id = 'dashboard-edit';
+    body = [element('header', {class:'batdeck-dashboard-title'}, text('h2','Dashboard'), ...(dashboardDraft ? [] : [edit]))];
+    if (dashboardDraft) {
+      const options = element('div', {id:'dashboard-widget-options'});
+      const reorder = (index, target) => {
+        [dashboardDraft[index], dashboardDraft[target]] = [dashboardDraft[target], dashboardDraft[index]];
+        drawOptions();
+        drawWidgets();
+        options.children[target]?.querySelector('input').focus();
+      };
+      const drawOptions = () => {
+        options.replaceChildren(...dashboardDraft.map((item, index) => {
+          const name = dashboardNames[item.id];
+          const toggle = element('input', {type:'checkbox', onchange:event => {
+            item.visible = event.target.checked;
+            drawWidgets();
+          }});
+          toggle.checked = item.visible;
+          const up = button('↑', () => reorder(index,index-1),'outline');
+          const down = button('↓', () => reorder(index,index+1),'outline');
+          up.setAttribute('aria-label', 'Move ' + name + ' up');
+          down.setAttribute('aria-label', 'Move ' + name + ' down');
+          up.disabled = index === 0;
+          down.disabled = index === dashboardDraft.length - 1;
+          return element('div',{class:'batdeck-widget-option'},element('label',{},toggle,text('span',name)),up,down);
+        }));
+      };
+      drawOptions();
+      const reset = button('Reset', () => {dashboardDraft=defaultDashboardWidgets();drawOptions();drawWidgets();}, 'quiet');
+      const cancel = button('Cancel', () => {dashboardDraft=null;renderScreen();$('#dashboard-edit')?.focus();}, 'outline');
+      const save = button(dashboardSaving ? 'Saving…' : 'Save layout', saveDashboardWidgets, 'outline');
+      body.push(element('div',{class:'batdeck-dashboard-edit'},preview,
+        element('aside',{class:'batdeck-widget-settings'},text('h3','Widgets'),
+          text('p','This layout is for the companion dashboard.','hint'),
+          element('fieldset',{disabled:dashboardSaving},options,
+            element('div',{class:'batdeck-widget-actions'},reset,cancel,save)))));
+    } else {
+      body.push(preview);
+    }
+  } else if (editorView === 'agents') {
     const lanes = PANEL_AGENTS.map(([id, name]) => {
       const state = (dashboard.agent_states || {})[id] || (running[id] ? 'idle' : '');
       const used = choice.agents.includes(id);
@@ -771,13 +983,6 @@ function renderScreen() {
       button(connected ? 'Change …' : 'Connect …', () => claudeSettings().catch(showError), 'outline'));
     body = [...head('Agents', 'What the panel’s agents screen shows. Working and idle come from the tools’ own session files.'), ...lanes, claude];
   } else if (editorView === 'mixer') {
-    const faders = (dashboard.mixer || []).map(f => element('div', {class: 'screen-fader' + (f.muted ? ' muted' : '')},
-      text('b', f.muted ? 'Muted' : f.level + ' %'), element('span', {class: 'fader-track'}, element('i', {style: `height:${f.level}%;background:${f.muted ? '#3a4950' : f.color}`})), text('small', f.name)));
-    const apps = element('input', {type: 'text', value: choice.apps.join(', '), placeholder: 'e.g. spotify.exe, chrome.exe', 'aria-label': 'Programs in the mixer', onchange: event => {
-      const list = event.target.value.split(',').map(item => item.trim()).filter(Boolean);
-      if (list.length > 3 || list.some(item => !/^[A-Za-z0-9_.-]{1,35}\.exe$/.test(item))) { toast('Use up to three program names ending in .exe, like spotify.exe.'); event.target.value = choice.apps.join(', '); return; }
-      savePanel({apps: list});
-    }});
     const mic = element('input', {type: 'checkbox', onchange: event => savePanel({mic: event.target.checked})});
     mic.checked = choice.mic;
     const remote = choice.remote || {mode: 'off'};
@@ -787,11 +992,11 @@ function renderScreen() {
       const value = event.target.value;
       savePanel({remote: value === 'off' || value === 'first' || value === 'all' ? {mode: value} : {mode: 'device', device: value}});
     }}, ...remoteChoices.map(([value, name]) => element('option', {value, ...(value === remoteMode ? {selected: true} : {})}, name)));
-    body = [...head('Mixer', 'The faders on the panel’s mixer screen, as the PC has them right now.'),
-      element('div', {class: 'screen-faders'}, ...(faders.length ? faders : [text('p', 'The host has not read the sound yet.', 'hint')])),
-      element('div', {class: 'screen-card'}, element('div', {}, text('strong', 'Programs'), text('small', 'Up to three. Leave empty to use the ones that are playing sound.')), apps),
-      element('div', {class: 'screen-card'}, element('div', {}, text('strong', 'Microphone'), text('small', 'Include a microphone fader.')), element('label', {class: 'screen-check'}, mic, text('span', 'Show'))),
-      element('div', {class: 'screen-card'}, element('div', {}, text('strong', 'Remote devices'), text('small', 'The volume of a device paired with KDE Connect, such as a phone, as a fader. It takes a place of the programs: the panel shows five faders.')), remoteSelect) ];
+    body = [text('h2','Mixer'), element('div',{class:'batdeck-mixer-layout'},
+      element('section',{'aria-label':'Computer audio'},text('h3','Computer audio'),renderMixerChannels()),
+      element('aside',{class:'batdeck-widget-settings'},text('h3','On the deck'),renderMixerDeck(choice),
+        element('details',{class:'batdeck-mixer-options'},text('summary','Device settings'),
+          element('label',{class:'screen-check'},mic,text('span','Show microphone')),remoteSelect)))];
   } else {
     const stats = dashboard.stats || {};
     const full = choice.stats.length >= PANEL_STATS_MAX;
@@ -819,7 +1024,38 @@ const SHORTCUT_ICONS = [
   {name: 'Grid', code: 'lc:e0ff', path: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>'}
 ];
 $('#rail-open').onclick = railSettings;
-renderRail();
+setEditorView('dashboard');
+
+const editorTheme = $('#editor-theme');
+const allowedThemes = Array.from(editorTheme.options, option => option.value);
+try {
+  const saved = localStorage.getItem('batdeck-editor-theme');
+  if (allowedThemes.includes(saved)) editorTheme.value = saved;
+} catch {}
+function applyEditorTheme() {
+  document.documentElement.dataset.editorTheme = editorTheme.value;
+  try { localStorage.setItem('batdeck-editor-theme', editorTheme.value); } catch {}
+}
+let themeWrites = Promise.resolve();
+let themeEdited = false;
+editorTheme.addEventListener('change', () => {
+  themeEdited = true;
+  applyEditorTheme();
+  const theme = editorTheme.value;
+  themeWrites = themeWrites.then(() => api('command/editor-theme', {theme}))
+    .catch(error => toast('Could not save the theme on this PC. ' + error.message));
+});
+async function restoreEditorTheme() {
+  try {
+    const {theme} = await api('command/editor-theme', {});
+    if (!themeEdited && allowedThemes.includes(theme)) {
+      editorTheme.value = theme;
+      applyEditorTheme();
+    }
+  } catch { /* keep the browser preference when the companion is unavailable */ }
+}
+
+applyEditorTheme();
 
 /* The rail dialog: a live preview of the rail beside the screens (on/off, order) and the shortcuts (page and icon). */
 const SCREEN_INFO = {keys: ['Keys', 'Your pages and keys'], agents: ['Agents', 'Claude Code, Codex and ZCode'], mixer: ['Mixer', 'Sound per program and the microphone'], status: ['Status', 'CPU, GPU, RAM, disk and network']};

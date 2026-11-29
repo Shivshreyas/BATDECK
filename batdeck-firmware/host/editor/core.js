@@ -604,7 +604,7 @@ function applyZoom() {
 }
 function fitDevice() {
   applyZoom();
-  const frame=$('#device-frame'),screen=$('#device-screen');if(!frame||!screen)return;
+  const frame=$('#device-frame'),screen=$('#device-screen');if(!frame||!screen||!frame.clientWidth)return;
   const scale=frame.clientWidth/1024;screen.style.transform=`scale(${scale})`;frame.style.height=`${600*scale}px`;
 }
 function tickClock() {const clock=$('#screen-clock');if(clock)clock.textContent=new Date().toTimeString().slice(0,5);}

@@ -4,6 +4,7 @@ import logging
 import os
 
 APP_USER_MODEL_ID = 'Tessera.Editor'
+EDITOR_TITLE = 'BATDECK'
 
 
 def activate_window(pid):
@@ -25,7 +26,7 @@ def activate_window(pid):
                 length = user32.GetWindowTextLengthW(hwnd)
                 title = ctypes.create_unicode_buffer(length + 1)
                 user32.GetWindowTextW(hwnd, title, length + 1)
-                if title.value == 'Tessera':
+                if title.value in (EDITOR_TITLE, 'Tessera'):
                     found.append(hwnd)
                     return False
             return True
@@ -65,7 +66,7 @@ def fit_to_work_area(window):
         area = wintypes.RECT()
         if not user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0):  # SPI_GETWORKAREA: the screen minus the taskbar
             return
-        handle = user32.FindWindowW(None, 'Tessera')
+        handle = user32.FindWindowW(None, EDITOR_TITLE)
         if handle:
             user32.ShowWindow(handle, 9)  # SW_RESTORE, so the size below applies
             user32.SetWindowPos(handle, 0, area.left, area.top, area.right - area.left, area.bottom - area.top, 0x0044)  # no z-order change, show
@@ -84,7 +85,7 @@ def open_native_window(url, geometry_of, save_geometry, min_window, root):
         webview.settings['ALLOW_DOWNLOADS'] = True  # Export saves through a download; pywebview cancels them all without this
         screen = webview.screens[0]
         width, height, x, y = geometry_of(screen)
-        window = webview.create_window('Tessera', url, width=width, height=height, x=x, y=y,
+        window = webview.create_window(EDITOR_TITLE, url, width=width, height=height, x=x, y=y,
                                        min_size=(min(min_window[0], screen.width), min(min_window[1], screen.height)),
                                        background_color='#0A0E10', text_select=True)
         # Remember the last size and place: the events give logical pixels, the same units create_window takes.

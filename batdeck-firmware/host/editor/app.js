@@ -564,25 +564,23 @@ function titleCase(value) { return String(value).replace(/(^|[ _\/-])([a-z])/g, 
 function renderStatus() {
   const connected=dashboard.device?.connected;
   $('#led').classList.toggle('connected',!!connected);$('#led').classList.toggle('waiting',dashboard.running&&!connected);
-  const context=[dashboard.device?.profile,dashboard.device?.page].filter(Boolean).join(' / ');
-  $('#connection').textContent=connected?[dashboard.device.port,context].filter(Boolean).join(' · '):dashboard.running?(dashboard.connection||'Waiting for the panel'):'The host has stopped';
+  $('#panel-status-open').classList.toggle('is-connected', !!connected);
+  const connection = connected ? 'Deck connected' : dashboard.running ? 'Looking for deck' : 'Companion stopped';
+  if ($('#connection').textContent !== connection) $('#connection').textContent = connection;
   const layoutBytes=dashboard.device?.layout_bytes||0,offlineLimit=8192;
-  $('#connection').title=dashboard.device?.error||(connected&&dashboard.device?.sensor_hint?dashboard.device.sensor_hint:connected&&layoutBytes>offlineLimit?`This page is ${layoutBytes} bytes. One push to the panel carries at most ${offlineLimit}, so the panel keeps the last layout that fit.`:'');
-  if(connected&&layoutBytes>offlineLimit)$('#connection').textContent+=' · too big for the panel';
   const memory=$('#memory');
   memory.hidden=!(connected&&layoutBytes);
   if(connected&&layoutBytes){const share=Math.min(100,Math.round(layoutBytes/offlineLimit*100));$('#memory-fill').style.width=share+'%';memory.classList.toggle('full',layoutBytes>offlineLimit);
     $('#memory-text').textContent=layoutBytes>offlineLimit?`This page is ${layoutBytes} of ${offlineLimit} bytes: too big to send to the panel`:`${layoutBytes} of ${offlineLimit} bytes kept for use without the PC`;}
-  const firmware=dashboard.device?.firmware,hostVersion=dashboard.host_version;
-  if(connected&&firmware)$('#connection').textContent+=` · firmware ${firmware}${versionOlder(firmware,hostVersion)?' (update available)':''}`;
   $('#host-toggle').hidden=!!dashboard.running;if(dashboard.running)hostStartError='';
-  if($('#panel-status').open)renderPanelStatus();
+  if(!$('#panel-status').hidden)renderPanelStatus();
   $('#screen-profile').textContent=profile.toUpperCase();$('#screen-page').textContent=titleCase(page);
   $('#screen-usb').textContent=connected?'PC CONNECTED':'NO PC';$('.screen-pill')?.classList.toggle('offline',!connected);
   const last=dashboard.device?.last_action;
   if(last?.at>lastActionAt){if(lastActionAt)toast(`${last.ok?'✓':'✕'} ${last.label}${last.error?' · '+last.error:''}`);lastActionAt=last.at;}
   renderStatusBar();  // a stopped host or a missing panel stays in the bar instead of a toast that goes away
-  document.title=connected&&context?`Tessera · ${context}`:'Tessera';
+  const context=[dashboard.device?.profile,dashboard.device?.page].filter(Boolean).join(' / ');
+  document.title=connected&&context?`BATDECK · ${context}`:'BATDECK';
   followDevice();
   const usesStats=visibleButtons().some(b=>[b,...(b.states||[])].some(v=>v.label?.includes('$(stat:')));
   // widget text from the host, and the minute for the editor's own clock stand-in
@@ -638,21 +636,72 @@ function renderStatusBar() {
 /* The LED opens this: where the panel is, its firmware, and the next step from the same states as the bar. */
 function renderPanelStatus() {
   const d=dashboard||{},device=d.device||{},state=statusState();
-  const rows=[['Host',d.running?'Running':d.running===false?'Stopped':'Checking …'],['Panel',device.connected?`Connected on ${device.port}`:'Not connected'],
-    ['Firmware',device.firmware?device.firmware+(versionOlder(device.firmware,d.host_version)?' (update available)':''):'Unknown'],['Tessera',d.host_version||'Unknown']];
+  const rows=[
+    ['Companion',d.running?'Running':d.running===false?'Stopped':'Checking …'],
+    ['Connection',device.connected?'Connected over USB':'Not connected'],
+    ...(device.port ? [['USB port',device.port]] : []),
+    ...(device.board ? [['Device',device.board==='batdeck-p4-waveshare43'?'BATDECK · Waveshare ESP32-P4':device.board]] : []),
+    ...(device.profile ? [['Active page',[device.profile,device.page].filter(Boolean).join(' / ')]] : []),
+    ['Firmware',device.firmware?device.firmware+(versionOlder(device.firmware,d.host_version)?' (update available)':''):'Unknown'],
+    ['BATDECK app',d.host_version||'Unknown'],
+  ];
   $('#panel-status-list').replaceChildren(...rows.flatMap(([name,value])=>[element('dt',{text:name}),element('dd',{text:value})]));
-  $('#panel-status-next').textContent=state?state[1]+(state[3]?` (${state[3]})`:''):'Everything works. Press a key on the panel to try it.';
+  const hint = state ? state[1]+(state[3]?` (${state[3]})`:'') : device.connected
+    ? device.layout_bytes > 8192 ? 'This page is too large to sync. The deck keeps the last layout that fit.' : ''
+    : 'Plug in your deck with a USB data cable. BATDECK retries automatically while the companion is running.';
+  $('#panel-status-next').textContent = hint;
+  $('#panel-status-next').hidden = !hint;
 }
-$('#panel-status-open').onclick=()=>{renderPanelStatus();$('#panel-status').showModal();};
-$('#panel-status-close').onclick=()=>$('#panel-status').close();
-$('#panel-status').onclick=event=>{const box=event.currentTarget.getBoundingClientRect();  // a click on the backdrop closes it
-  if(event.target===event.currentTarget&&(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom))event.currentTarget.close();};
-$('#panel-status-firmware').onclick=()=>{$('#panel-status').close();openFirmware().catch(showError);};
-$('#panel-status-log').onclick=()=>{$('#panel-status').close();openLog().catch(showError);};
+function setPanelStatus(open, restoreFocus = false) {
+  if (open) renderPanelStatus();
+  $('#panel-status').hidden = !open;
+  $('#panel-status-open').setAttribute('aria-expanded', String(open));
+  if (restoreFocus) $('#panel-status-open').focus();
+}
+$('#panel-status-open').onclick=()=>setPanelStatus($('#panel-status').hidden);
+$('#panel-status-close').onclick=()=>setPanelStatus(false,true);
+document.addEventListener('pointerdown', event => {
+  if (!$('#panel-status').hidden && !$('#panel-status-open').parentElement.contains(event.target)) setPanelStatus(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !$('#panel-status').hidden) setPanelStatus(false,true);
+});
+$('#panel-status-firmware').onclick=()=>{setPanelStatus(false,true);openFirmware().catch(showError);};
+$('#panel-status-log').onclick=()=>{setPanelStatus(false,true);openLog().catch(showError);};
 let polling=false,lastScreenLive='';
-async function pollStatus(timer) {if(timer===true&&(document.hidden||polling))return;polling=true;  /* a hidden tab does not poll */
-  try{dashboard=await api('status');editorOffline=false;renderStatus();renderWelcome();if(typeof renderRail==='function'){renderRail();const live=JSON.stringify([dashboard,editorView]);
-    if(editorView!=='keys'&&live!==lastScreenLive&&!document.activeElement?.closest('#screens-view')){lastScreenLive=live;renderScreen();}}}catch(error){$('#connection').textContent='The editor is disconnected';$('#led').classList.remove('connected');editorOffline=true;renderStatusBar();}finally{polling=false;}}
+async function pollStatus(timer) {
+  if(timer===true&&(document.hidden||polling))return;
+  polling=true;
+  try {
+    try {
+      dashboard=await api('status');
+    } catch {
+      $('#connection').textContent='The editor is disconnected';
+      $('#led').classList.remove('connected');
+      $('#panel-status-open').classList.remove('is-connected');
+      editorOffline=true;
+      renderStatusBar();
+      return;
+    }
+    editorOffline=false;
+    renderStatus();
+    renderWelcome();
+    if(typeof renderRail==='function'){
+      renderRail();
+      const live=JSON.stringify([dashboard,editorView]);
+      if(editorView==='mixer'&&!document.activeElement?.closest('#screens-view')){
+        void refreshEditorMixer();
+      } else if(editorView!=='keys'&&editorView!=='mixer'&&!(editorView==='dashboard'&&dashboardDraft)&&live!==lastScreenLive&&!document.activeElement?.closest('#screens-view')){
+        lastScreenLive=live;
+        renderScreen();
+      }
+    }
+  } catch(error) {
+    console.error('Could not render BATDECK status',error);
+  } finally {
+    polling=false;
+  }
+}
 /* Recording takes every key press, so it ends when the focus leaves the button: a click into a field would otherwise
    leave it armed, and the next letter typed there would replace the hotkey. */
 function startRecording(index,input,node) {
@@ -764,6 +813,8 @@ window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();
 async function start() {
   const code=location.hash.slice(1);  // a one-time launch code, traded for this page's session key
   if(code){window.history.replaceState(null,'',location.pathname);const response=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-Deck-Launch':code},body:'{}'});if(!response.ok)throw new Error('Open the program with Tessera.cmd.');deckSession=(await response.json()).session;try{sessionStorage.setItem('deck-session',deckSession);}catch{}}
+  if(typeof restoreEditorTheme==='function') void restoreEditorTheme();
+  if(typeof restoreDashboardWidgets==='function') void restoreDashboardWidgets();
   const state=await api('config');config=state.config;revision=state.revision;savedBase=clone(config);if(state.error)setTimeout(()=>{setSaveState('Not saved · '+state.error,'Your configuration file could not be read; open More → Restore a backup …');configError=state.error;renderStatusBar();},0);profile=config.default_profile||Object.keys(config.profiles)[0];page=Object.keys(config.profiles[profile].pages)[0];
   try{const [,catalog]=await Promise.all([loadIconPack(),api('action-packs')]);actionCatalog=catalog;hostRules=catalog.rules||{};}catch(error){toast('The add-on packs could not be loaded. '+error.message);}
   renderAll();renderLibrary();setSaveState('✓ Configuration ready');await pollStatus();

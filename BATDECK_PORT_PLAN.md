@@ -189,6 +189,12 @@ animations are preview-only and must be measured on the board before porting.
    - File Explorer: Targeted `shell:MyComputerFolder` with native vector folder icon to eliminate desktop shell conflict.
    - Serial Image Transfer: Added pacing delay to `host/panel_serial.py` to eliminate CH343 UART FIFO overrun during asset upload.
 
+## Companion-first roadmap
+
+The current priority is the BATDECK companion on Windows. Verify the opening Dashboard, Home key editor, theme persistence, and Firmware Preview in the browser and desktop window. Keep the connected-board workflow reliable across startup and USB reconnects.
+
+The future hosted configurator follows the VIA model. The first milestone is an HTTPS site that connects to a plugged-in deck via Web Serial, reads the current layout, saves a key change, and confirms the change survives a power cycle. Validate Chrome on Windows and macOS before extending direct configuration to icons, brightness, or dashboard widgets. System-wide macros, per-app audio, and PC telemetry remain companion features.
+
 ## Flashing and recovery
 
 Flashing will replace the running factory application. Before doing it, preserve a verified full 32 MB flash backup and confirm the factory recovery image and recovery procedure. Use the board's ESP32-P4 programming USB/UART port and identify its COM number in Device Manager; do not guess the port. Activate the matching ESP-IDF 6.1 EIM profile, open the BATDECK firmware project, and use `idf.py -p COMx flash monitor` only after the build, partition table, flash-size setting, and port have been checked. Do not flash Tessera's current Guition/CrowPanel binaries to this Waveshare board.
