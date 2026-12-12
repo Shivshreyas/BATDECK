@@ -100,14 +100,14 @@ class PanelSerial:
         Key events that arrive before the answer belong to an earlier session and are discarded.
         """
         self.ser.reset_input_buffer()
-        self.send_line('{"cmd":"get_info"}')
+        self.send_line('\n{"cmd":"get_info"}')
         started = time.monotonic()
         deadline = started + (max(HANDSHAKE_SECONDS, RESET_HANDSHAKE_SECONDS) if self.resets_on_open() else HANDSHAKE_SECONDS)
         asked = started
         while time.monotonic() < deadline:
             if self.resets_on_open() and time.monotonic() - asked >= ASK_AGAIN_SECONDS:
                 asked = time.monotonic()
-                self.send_line('{"cmd":"get_info"}')
+                self.send_line('\n{"cmd":"get_info"}')
             for line in self.read_lines():
                 try:
                     message = json.loads(line) if line.startswith('{') else None
@@ -211,8 +211,10 @@ class PanelSerial:
         with self.write_lock:
             self.cfg_done.clear()
             self.cfg_reply = ''
-            self.send_line('AD_CFG_BEGIN')
+            self.send_line('\nAD_CFG_BEGIN')
             for i in range(0, len(payload), 380):
+                if getattr(self, 'info', {}).get('boardId') == 'batdeck-p4-waveshare43':
+                    time.sleep(0.02)
                 self.send_line('AD_CFG_DATA ' + payload[i:i+380])
             self.send_line('AD_CFG_END')
             if not self.cfg_done.wait(self.ack_seconds):
@@ -261,7 +263,7 @@ class PanelSerial:
                     self.send_line(f'AD_IMG_BEGIN {name} {len(raw)} {zlib.crc32(raw)} ack')
                     for offset in range(0, len(raw), IMG_CHUNK):
                         self.send_line(f'AD_IMG_DATA {offset} ' + raw[offset:offset + IMG_CHUNK].hex())
-                        time.sleep(0.005)
+                        time.sleep(0.02)
                         done = min(len(raw), offset + IMG_CHUNK)
                         if done % IMG_WINDOW == 0 or done == len(raw):
                             self._image_answer(f'AD_IMG_DATA OK {done}', 'the image data')

@@ -13,6 +13,10 @@ target_include_directories(lvgl_native PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${L
 target_compile_definitions(lvgl_native PUBLIC LV_CONF_INCLUDE_SIMPLE=1 LV_USE_LZ4_INTERNAL=1)
 add_executable(test_ui test_ui.cpp "${ROOT}/main/deck_model.c" "${ROOT}/main/deck_images.cpp"
   "${ROOT}/managed_components/espressif__cjson/cJSON/cJSON.c" "${ROOT}/main/ui/ui.cpp"
+  "${ROOT}/main/ui/fonts/deck_satoshi_16.c"
+  "${ROOT}/main/ui/fonts/deck_satoshi_bold_30.c"
+  "${ROOT}/main/ui/fonts/deck_mono_40.c"
+  "${ROOT}/main/ui/fonts/deck_mono_72.c"
   "${ROOT}/main/ui/fonts/deck_lucide_60.c" "${ROOT}/main/ui/fonts/fq_dejavu_16.c"
   "${ROOT}/main/ui/fonts/fq_dejavu_20.c" "${ROOT}/main/ui/fonts/fq_dejavu_24.c"
   "${ROOT}/main/ui/fonts/fq_dejavu_28.c" "${ROOT}/main/ui/fonts/fq_dejavu_bold_20.c"
@@ -36,7 +40,7 @@ add_executable(render_screens render_screens.cpp ${UI_SOURCES})
 target_include_directories(render_screens PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${ROOT}/main"
   "${ROOT}/managed_components/espressif__cjson/cJSON")
 target_link_libraries(render_screens PRIVATE lvgl_native)
-target_compile_definitions(render_screens PRIVATE CONFIG_TESSERA_BOARD_P4_WAVESHARE43=1
+target_compile_definitions(render_screens PRIVATE CONFIG_TESSERA_BOARD_P4_WAVESHARE43=1 CONFIG_TESSERA_UI_COMPACT_12=1
   CJSON_NESTING_LIMIT=${CJSON_LIMIT})
 # Plays the panel for tests/cache_bench.py; not part of the tests.
 add_executable(cache_bench cache_bench.cpp ${UI_SOURCES})

@@ -148,3 +148,33 @@ def read_mixer(pinned: list | None = None, mic: bool = True, *, all_apps: bool =
         return faders
 
     return _with_audio(work)
+
+
+def output_devices():
+    """Active Windows playback endpoints and the current multimedia default."""
+    import comtypes
+    from pycaw.constants import DEVICE_STATE, EDataFlow, ERole
+    from pycaw.pycaw import AudioUtilities
+    comtypes.CoInitialize()
+    try:
+        current = AudioUtilities.GetDeviceEnumerator().GetDefaultAudioEndpoint(
+            EDataFlow.eRender.value, ERole.eMultimedia.value).GetId()
+        devices = AudioUtilities.GetAllDevices(EDataFlow.eRender.value, DEVICE_STATE.ACTIVE.value)
+        options = sorted(({'id': device.id, 'name': device.FriendlyName or 'Audio output'}
+                          for device in devices), key=lambda item: (item['name'].casefold(), item['id']))
+        return {'devices': options, 'current': current}
+    finally:
+        comtypes.CoUninitialize()
+
+
+def set_output_device(endpoint):
+    import comtypes
+    from pycaw.constants import ERole
+    from pycaw.pycaw import AudioUtilities
+    if endpoint not in {item['id'] for item in output_devices()['devices']}:
+        raise ValueError('The audio output is no longer available')
+    comtypes.CoInitialize()
+    try:
+        AudioUtilities.SetDefaultDevice(endpoint, [ERole.eConsole, ERole.eMultimedia])
+    finally:
+        comtypes.CoUninitialize()

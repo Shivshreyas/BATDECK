@@ -5,6 +5,7 @@ from desktop import open_path
 from platform_support import IS_WINDOWS, load
 from venv_paths import venv_python
 import argparse
+import base64
 import zipfile
 import copy
 import hashlib
@@ -27,7 +28,7 @@ import webbrowser
 from deck_control import (FIRMWARE_FLAG_PATH, ROOT, Controller, autostart_enabled,
                           save_profiles, set_autostart)
 from tesserad import SUPPORTED_PROTOCOLS, Daemon, DeviceRejected, PanelSerial, validate_config
-from deck_assets import Assets
+from deck_assets import Assets, is_remote_target
 import ambient
 import config_store
 from control_api import REQUEST_TIMEOUT, ExclusiveServer
@@ -584,6 +585,28 @@ class Editor:
             return state
 
     def command(self, command, data):
+        if command == 'capture-screen':
+            folder = ROOT / 'host'
+            token = data.get('token')
+            if token is None:
+                token = secrets.token_hex(12)
+                temporary = folder / f'deck-screen-{token}.tmp'
+                temporary.write_text(json.dumps({'capture_screen': token, 'at': time.time()}), encoding='utf-8')
+                temporary.replace(folder / 'deck-capture-command.local.json')
+                return {'token': token}
+            if not isinstance(token,str) or len(token)!=24 or any(c not in '0123456789abcdef' for c in token):
+                raise ValueError('Invalid screen capture request')
+            png = folder / f'deck-screen-{token}.local.png'
+            error = folder / f'deck-screen-{token}.local.error'
+            if png.is_file():
+                encoded = base64.b64encode(png.read_bytes()).decode('ascii')
+                png.unlink()
+                return {'png': encoded}
+            if error.is_file():
+                message = error.read_text(encoding='utf-8')
+                error.unlink()
+                raise ValueError(message)
+            return {'pending': True}
         if command == 'editor-theme':
             path = self.path.with_name('editor-theme.local.json')
             allowed = ('graphite', 'ink', 'clay', 'plum')
@@ -601,6 +624,54 @@ class Editor:
                     except (OSError, ValueError):
                         theme = None
             return {'theme': theme if theme in allowed else None}
+        if command == 'device-dashboard':
+            import dashboard_settings
+            slot, target = data.get('slot'), data.get('target')
+            picked = None
+            if data:
+                if type(slot) is not int or not 0 <= slot < 3:
+                    raise ValueError('Choose one of the three dashboard shortcuts')
+                if not isinstance(target, str) or (is_remote_target(target) and not target.startswith('shell:AppsFolder')):
+                    raise ValueError('Choose a local app')
+                path = Path(target)
+                local_file = (path.is_absolute() and path.suffix.lower() in ('.exe', '.lnk', '.appimage', '.desktop')
+                              and path.is_file())
+                picked = self.program_details(target, allowed_only=not local_file)
+                picked = {key: picked[key] for key in ('name', 'target', 'icon')}
+            with self.lock:
+                apps = dashboard_settings.shortcuts(self.path)
+                if picked:
+                    apps[slot] = picked
+                    dashboard_settings.shortcuts(self.path, apps)
+            if not data and any(isinstance(app, str) for app in apps):
+                programs = installed_programs()
+                for index, app in enumerate(apps):
+                    if not isinstance(app, str):
+                        continue
+                    target = dashboard_settings.installed_target(programs, app)
+                    if not target:
+                        continue
+                    try:
+                        details = self.program_details(target)
+                    except (OSError, ValueError):
+                        continue
+                    with self.lock:
+                        current = dashboard_settings.shortcuts(self.path)
+                        if current[index] == app:
+                            current[index] = {key: details[key] for key in ('name', 'target', 'icon')}
+                            dashboard_settings.shortcuts(self.path, current)
+                        apps = current
+            return {'apps': apps}
+        if command == 'device-audio-output':
+            audio = load('audio')
+            if not IS_WINDOWS:
+                return {'current': None, 'devices': []}
+            if 'id' in data:
+                endpoint = data['id']
+                if not isinstance(endpoint, str) or not endpoint:
+                    raise ValueError('Choose a Windows audio output')
+                audio.set_output_device(endpoint)
+            return audio.output_devices()
         if command == 'editor-mixer':
             from pc_state import check_audio
             audio = load('audio')
@@ -641,7 +712,9 @@ class Editor:
             return {'widgets': widgets if valid(widgets) else default}
         if command == 'firmware-preview':
             from firmware_preview import render
-            return render(ROOT, data, self.status() if data.get('live') is True else None)
+            from dashboard_settings import shortcuts
+            return render(ROOT, data, self.status() if data.get('live') is True else None,
+                          device_apps=shortcuts(self.path), assets=self.assets)
         if command == 'setup-state':
             return self.setup_state()
         if command == 'setup-done':
@@ -672,7 +745,7 @@ class Editor:
         if command in ('iconify-search', 'iconify-svg'):
             try:
                 if command == 'iconify-search':
-                    return {'icons': iconify.search(str(data.get('query', '')))}
+                    return {'icons': iconify.search(str(data.get('query', '')), collection=str(data.get('collection', 'all')))}
                 return {'svg': iconify.svg(str(data.get('id', '')), str(data.get('color', '#FFFFFF')))}
             except OSError as exc:
                 raise ValueError('The icon service could not be reached. Check your internet connection.') from exc

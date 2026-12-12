@@ -117,7 +117,7 @@ def stats_payload(display: dict, raw: dict, shown: list | None = None) -> str:
     return _line({'stats': stats})
 
 
-def dashboard_payload(pc: dict, weather: str = '', artwork: str = '', stats: dict | None = None) -> str:
+def dashboard_payload(pc: dict, weather: str = '', artwork: str = '', stats: dict | None = None, extra: dict | None = None) -> str:
     """Bounded live media/volume state for dashboard-capable panels."""
     volume = pc.get('volume')
     stats = stats or {}
@@ -125,7 +125,7 @@ def dashboard_payload(pc: dict, weather: str = '', artwork: str = '', stats: dic
     position = pc.get('position', 0)
     duration = round(duration) if 0 < duration <= 86400 else 0
     position = round(position) if 0 <= position <= duration else 0
-    return json.dumps({'title': str(pc.get('title') or '')[:64],
+    return json.dumps({**(extra or {}), 'title': str(pc.get('title') or '')[:64],
                   'artist': str(pc.get('artist') or '')[:48],
                   'playing': pc.get('status') == 'PLAYING',
                   'gpu_load': str(stats.get('gpu_load', '--'))[:7],

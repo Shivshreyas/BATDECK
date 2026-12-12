@@ -26,6 +26,8 @@ from host_support import HostCase, test_daemon
 class HostRuntimeTests(HostCase):
     def test_vertical_navigation_visits_pages_then_mixer_and_wraps(self):
         daemon = self.daemon()
+        profile_pages = daemon.config['profiles'][daemon.profile]['pages']
+        profile_pages['audio'] = profile_pages.pop('audio')
         pages = [p for p in daemon.config['profiles'][daemon.profile]['pages'] if p not in ('status', 'audio')]
         daemon.panel_view = 0
         for destination in pages[1:]:
@@ -39,6 +41,8 @@ class HostRuntimeTests(HostCase):
 
     def test_vertical_navigation_can_return_from_mixer(self):
         daemon = self.daemon()
+        profile_pages = daemon.config['profiles'][daemon.profile]['pages']
+        profile_pages['audio'] = profile_pages.pop('audio')
         pages = [p for p in daemon.config['profiles'][daemon.profile]['pages'] if p not in ('status', 'audio')]
         daemon.panel_view = 2
         daemon.cycle_panel_page(-1)

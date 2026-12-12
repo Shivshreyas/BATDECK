@@ -77,6 +77,12 @@ try {
   await dialogRoundTrip('Automatic actions from the More menu', async () => { await page.click('#more-toggle'); await page.click('#auto-open'); },
     '#auto-dialog', () => page.keyboard.press('Escape'), 'more-toggle');
 
+  await page.locator('#deck-grid .deck-key:not(.empty):visible').first().click();
+  await page.getByRole('tab', {name: 'Appearance', exact: true}).click();
+  check(await page.getByRole('button', {name: 'Upload custom icon…', exact: true}).isVisible(), 'Appearance shows custom icon upload');
+  await page.getByRole('tab', {name: 'Library', exact: true}).click();
+  check(await page.locator('#inspector #library').isVisible(), 'the action library opens inside the inspector');
+
   // The action tabs are one Tab stop; the right arrow opens and focuses the next tab.
   const tabs = page.locator('#library-tabs [role=tab]');
   check(await page.locator('#library-tabs [role=tab][tabindex="0"]').count() === 1, 'one action tab is in the Tab order');

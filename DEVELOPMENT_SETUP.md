@@ -312,3 +312,24 @@ winget install Espressif.EIM
 ```
 
 > **Warning:** Never run `eim fix` or `eim reinstall` on an existing installation — it deletes the ESP-IDF source tree.
+
+## 12 December 2026 BATDECK checkpoint
+
+### Firmware and board
+
+- Built for the Waveshare 4.3-inch ESP32-P4 (800 × 480) using the existing ESP-IDF 6.1 environment at `C:\esp\v6.1\esp-idf`. The latest device flash wrote only the application image at `0x20000` on COM3. Esptool verified its hash and the companion reconnected.
+- Classic and Vertical layouts can be selected in Quick Settings without restarting. Classic shortcut pages fill the display with a narrow right-side page indicator. Swipe right from a Classic shortcut page to go Home.
+- The Dashboard keeps the top-edge pull-down for Quick Settings. Swiping down elsewhere on the Dashboard stays on Home. Swipe left to open the dedicated Status screen.
+- Classic Dashboard has wider configurable app shortcuts, a compact centered CPU/RAM/GPU card, and a thicker full-width volume slider over the output-device selector. The selector fits two lines and the host sends longer device names.
+- Audio Mixer uses swipe navigation and has no Home or Back buttons. Shortcut icons are larger and the firmware honors the configured icon artwork and built-in tint.
+
+### Windows companion
+
+- Home uses a 4 × 3 key grid and a unified Appearance, Actions, Live, and Library inspector. Appearance exposes the built-in picker and PNG, JPEG, GIF, and WebP uploads.
+- Add pages with the plus button and drag page tabs left or right to reorder them. Alt+Left/Right Arrow also moves the focused tab. The deck follows the saved order, including the Audio tab's mixer position. The user confirmed Main followed by Audio on the deck.
+- The local main profile has a Macros page and no redundant Status tile. The vacant slot next to Mute is available for another action. Local profiles and their personal shortcuts are kept out of the repository.
+- Source includes the companion dashboard/theme controls, mixer, device preview, and deck screen-capture implementation.
+
+### Open issue
+
+- The icon picker now opens on Online with Color, Material, and All sets filters and a separate Built-in tab. A direct Iconify search and SVG retrieval succeeded, and the editor and preview tests passed. The user still reports that icons do not work in the reopened companion. The failing in-app step (search, preview, apply, or device sync) remains unconfirmed. Keep this item open for live troubleshooting.

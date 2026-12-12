@@ -131,8 +131,8 @@ body {
   box-shadow: none !important;
 }
 .screen-header { display: none !important; }
-/* BATDECK 4×3: 4 cols × 150px + 3 gaps × 17px + 2 × 19px side = 638px wide, 3 rows × 150px + 2 gaps × 17px + 2 × 17px top = 528px tall */
-.deck-grid { top: 0 !important; width: 638px !important; height: 528px !important; }
+/* BATDECK 4×3: 4 columns of 150px, 17px gaps and 19px side padding. Three rows with 17px top and bottom padding. */
+.deck-grid { top: 0 !important; width: 689px !important; height: 518px !important; }
 .deck-key .key-symbol {
   left: 50% !important;
   transform: translateX(-50%);

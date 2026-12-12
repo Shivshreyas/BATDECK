@@ -124,10 +124,11 @@ static bool preview(const std::vector<std::string>& field) {
     char pending[256];
     while (deck_model_take_line(pending, sizeof(pending))) {}
     const int view = std::stoi(field[3]);
-    ui_show_view(view == 5 ? 4 : view);
+    ui_show_view(view == 5 || view == 6 ? 4 : view);
     if (view == 5) deck_model_request_screen(DECK_SCREEN_AMBIENT);
     updates();
     updates();  // the dashboard refreshes every 250 ms
+    if (view == 6) preview_touch(width * 8 / 10, 52, width * 6 / 10, 52);
     std::vector<std::string> events;
     if (field.size() == 8) {
         preview_touch(std::stoi(field[4]), std::stoi(field[5]), std::stoi(field[6]), std::stoi(field[7]));
@@ -199,6 +200,7 @@ int main(int argc, char** argv) {
     auto* pointer = lv_indev_create();
     lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(pointer, touch_read);
+    if (getenv("BATDECK_CLASSIC_LAYOUT")) ui_restore_layout(1);
     ui_init();
 
     std::ifstream manifest(argv[1]);

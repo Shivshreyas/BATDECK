@@ -86,6 +86,13 @@ void deck_model_set_context(const char *profile, const char *page, bool can_go_b
 deck_context_t deck_model_context(void);
 uint32_t deck_model_context_version(void);
 
+typedef struct {
+    int request, page, pages, active;
+    char names[3][97];
+} deck_profiles_t;
+bool deck_model_profiles_from_json(const char *json);
+deck_profiles_t deck_model_profiles(void);
+
 /* Press events */
 uint32_t deck_model_record_press(int button_id); /* returns new event id, 0 if unknown button */
 uint32_t deck_model_record_hold(int button_id);  /* same, flagged as a long press */
@@ -186,7 +193,8 @@ uint32_t deck_model_faders_version(void);
 uint32_t deck_model_stats_version(void);
 typedef struct {
     char title[257], artist[193], weather[73], artwork[16], gpu_load[8], gpu_temp[8];
-    int position, duration;
+    char event[193], event_time[193], output_names[400], output_revision[9], apps[3][64], app_icons[3][16];
+    int position, duration, output_selected;
     int volume;  /* -1 when unavailable */
     bool playing, muted;
 } deck_dashboard_t;

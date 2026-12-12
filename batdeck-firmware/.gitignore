@@ -6,6 +6,9 @@ __pycache__/
 .coverage
 *.pyc
 *.local.json
+host/deck-screen-*.local.png
+host/deck-screen-*.local.error
+host/deck-screen-*.tmp
 *.local.lock
 *.local.log*
 # Left behind when an atomic write of the profile or the runtime state is cut short

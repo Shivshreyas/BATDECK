@@ -12,6 +12,9 @@ import psutil
 import agent_activity
 from ambient import DASHBOARD_WEATHER
 import cockpit
+import dashboard_settings
+import calendar_feed
+from datetime import datetime
 from desktop import focus_existing_process
 from platform_support import load
 
@@ -208,23 +211,35 @@ class BackgroundMixin:
     def notify(self, title, message):
         self.notices.append({'id': int(time.time() * 1000), 'title': title, 'message': message[:120]})
 
+    def panel_page_sequence(self):
+        sequence = [('view', 'dashboard')] if self.device_info.get('dashboard') else []
+        pages = self.config['profiles'][self.profile]['pages']
+        sequence.extend(('view', 'mixer') if page == 'audio' else ('page', page)
+                        for page in pages if page != 'status')
+        if 'audio' not in pages:
+            sequence.append(('view', 'mixer'))
+        return sequence
+
+    def send_panel_page_position(self):
+        sequence = self.panel_page_sequence()
+        current = {4: ('view', 'dashboard'), 2: ('view', 'mixer')}.get(self.panel_view, ('page', self.page))
+        if current in sequence:
+            self.panel.send_line(f'AD_PAGE_POS {sequence.index(current)} {len(sequence)}')
+
     def cycle_panel_page(self, direction):
-        pages = [p for p in self.config['profiles'][self.profile]['pages'] if p not in ('status', 'audio')]
-        dashboard = bool(self.device_info.get('dashboard'))
-        sequence = ([('view', 'dashboard')] if dashboard else []) + [('page', p) for p in pages] + [('view', 'mixer')]
-        current = ('view', 'dashboard') if self.panel_view == 4 else ('view', 'mixer') if self.panel_view == 2 else ('page', self.page)
+        sequence = self.panel_page_sequence()
+        current = {4: ('view', 'dashboard'), 2: ('view', 'mixer')}.get(self.panel_view, ('page', self.page))
         index = sequence.index(current) if current in sequence else 0
         kind, destination = sequence[(index + direction) % len(sequence)]
         if kind == 'view':
             self.panel_view = 4 if destination == 'dashboard' else 2
             self.panel.send_line(f'AD_VIEW {destination}')
-            self.panel.send_line(f'AD_PAGE_POS {0 if destination == "dashboard" else len(sequence)-1} {len(sequence)}')
             self.mixer_at = 0.0
         else:
             self.panel_view = 0
             self.switch_page(destination)
             self.panel.send_line('AD_VIEW keys')
-            self.panel.send_line(f'AD_PAGE_POS {pages.index(destination) + int(dashboard)} {len(sequence)}')
+        self.send_panel_page_position()
 
     def use_rail_shortcut(self, index):
         """A shortcut button on the panel's rail: go to that page of that profile (the panel already shows the keys)."""
@@ -319,7 +334,37 @@ class BackgroundMixin:
                         artwork = ''
             else:
                 artwork = ''
-            lines['AD_DASHBOARD'] = cockpit.dashboard_payload(state, weather, artwork, self.stats.display)
+            extra = {}
+            if self.device_info.get('dashboardModes'):
+                now_local = datetime.now().astimezone()
+                events, error = self.calendar.events(self.config.get('calendar'), now_local)
+                agenda = calendar_feed.content(events, now_local, error, self.clock_format() == '12h')
+                apps = dashboard_settings.shortcuts(self.args.profiles)
+                extra = {'event': agenda['label'][:48], 'event_time': agenda['sub'][:48],
+                         'apps': [dashboard_settings.app_name(app)[:15] for app in apps]}
+                if self.device_info.get('dashboardAppIcons'):
+                    icons = [app.get('icon', '') if isinstance(app, dict) else '' for app in apps]
+                    icons = [icon if icon.startswith('im:') and self.assets.exists(icon) else '' for icon in icons]
+                    if any(icons):
+                        try:
+                            self.panel.push_assets([{'icon': icon} for icon in icons if icon], self.assets)
+                            extra['app_icons'] = icons
+                        except (OSError, TimeoutError, ValueError) as exc:
+                            self.log(f'Dashboard shortcut icons unavailable: {exc}')
+                try:
+                    if now >= getattr(self, 'dashboard_outputs_at', 0):
+                        self.dashboard_outputs_at = now + 3
+                        self.dashboard_outputs = dashboard_settings.options(
+                            load('audio').output_devices())
+                except (OSError, AttributeError, ImportError, ValueError):
+                    self.dashboard_outputs = ([], {})
+                extra.update(getattr(self, 'dashboard_outputs', ([], {}))[1])
+            lines['AD_DASHBOARD'] = cockpit.dashboard_payload(state, weather, artwork, self.stats.display, extra)
+            for field in ('event_time', 'event', 'output_names', 'app_icons'):
+                if len(lines['AD_DASHBOARD'].encode('utf-8')) <= 1060:
+                    break
+                extra.pop(field, None)
+                lines['AD_DASHBOARD'] = cockpit.dashboard_payload(state, weather, artwork, self.stats.display, extra)
         # Reading the sound sessions takes 15-45 ms: every second on the mixer screen, every 5 s behind it.
         if getattr(self, 'panel_view', None) == 2 or now - getattr(self, 'mixer_at', 0.0) >= 5:
             self.mixer_at = now

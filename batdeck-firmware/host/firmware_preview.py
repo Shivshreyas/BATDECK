@@ -11,10 +11,11 @@ import zlib
 from PIL import Image, ImageDraw
 
 from cockpit import dashboard_payload, stats_payload
+from dashboard_settings import app_name
 from deck_assets import media_artwork
 from process_flags import NO_WINDOW
 
-VIEWS = {'shortcuts': 0, 'agents': 1, 'mixer': 2, 'status': 3, 'dashboard': 4, 'ambient': 5}
+VIEWS = {'shortcuts': 0, 'agents': 1, 'mixer': 2, 'status': 3, 'dashboard': 4, 'ambient': 5, 'focus': 6}
 WEATHER = {
     'clear': '26 C, Clear sky - Bangalore',
     'cloudy': '22 C, Overcast - Bangalore',
@@ -36,7 +37,7 @@ def sample_art():
     return media_artwork(encoded.getvalue())
 
 
-def render(root: Path, request: dict, live_status=None):
+def render(root: Path, request: dict, live_status=None, *, device_apps=None, assets=None):
     candidates = (root / 'build/native/render_screens.exe',
                   root / 'build/native/Release/render_screens.exe',
                   root / 'build/native/render_screens')
@@ -84,9 +85,22 @@ def render(root: Path, request: dict, live_status=None):
         frame = work / 'frame.ppm'
         payload = work / 'dashboard.json'
         data = json.loads(dashboard_payload(state, WEATHER[weather], artwork, readings))
+        data.update(event='Project check-in', event_time='15:00–15:30',
+                    output_names='WH-1000XM4|Speakers|USB headset', output_revision='01234567',
+                    output_selected=0, apps=[app_name(item)[:15] for item in (device_apps or ['Discord', 'Spotify', 'OBS'])])
         data.update(status=json.loads(stats_payload(readings, {}, ['cpu_load', 'ram', 'gpu_load',
                                                                     'gpu_temp', 'disk', 'uptime'])),
                     mixer={'faders': faders})
+        icon_data = {}
+        icons = []
+        for app in device_apps or []:
+            icon = app.get('icon', '') if isinstance(app, dict) else ''
+            if assets and icon.startswith('im:') and assets.exists(icon):
+                icon_data[icon] = assets.read(icon)
+                icons.append(icon)
+            else:
+                icons.append('')
+        data['app_icons'] = icons
         payload.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
         fields = ['preview', str(frame), str(payload), str(VIEWS[view])]
         if touch is not None:
@@ -96,6 +110,10 @@ def render(root: Path, request: dict, live_status=None):
             blob = work / 'artwork.bin'
             blob.write_bytes(pixels)
             lines.append(f'image\t{artwork}\t{zlib.crc32(pixels)}\t{blob}')
+        for index, (icon, raw) in enumerate(icon_data.items()):
+            blob = work / f'shortcut-{index}.bin'
+            blob.write_bytes(raw)
+            lines.append(f'image\t{icon}\t{zlib.crc32(raw)}\t{blob}')
         lines.append('\t'.join(fields))
         manifest = work / 'manifest.txt'
         manifest.write_text('\n'.join(lines) + '\n', encoding='utf-8')

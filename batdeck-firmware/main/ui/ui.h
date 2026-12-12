@@ -14,6 +14,10 @@ void ui_set_firmware_version(const char *version);
 /* Shows one of the four screens: 0 keys, 1 agents, 2 mixer, 3 status. */
 void ui_show_view(int index);
 void ui_set_page_position(int index,int count);
+void ui_restore_key_theme(int theme); /* before ui_init */
+int ui_take_key_theme_to_save(void); /* -1 when unchanged */
+void ui_restore_layout(int classic);
+int ui_take_layout_to_save(void);
 
 /* Read-only USB diagnostics: writes a JSON-ish summary of the current
  * screen and its main labels. Caller must hold the LVGL display lock.

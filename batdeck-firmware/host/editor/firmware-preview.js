@@ -27,7 +27,8 @@
       image.src = 'data:image/png;base64,' + reply.frame;
       image.hidden = false;
       image.toggleAttribute('data-live', live.checked);
-      const active = reply.visible.screen === 'ambient' ? 'ambient' : reply.visible.view;
+      const active = reply.visible.screen === 'ambient' ? 'ambient'
+        : reply.visible.view === 'dashboard' && reply.visible.mode === 'focus' ? 'focus' : reply.visible.view;
       const activeOption = active === 'keys' ? 'shortcuts' : active;
       if (Array.from(view.options).some(option => option.value === activeOption)) view.value = activeOption;
       if (!live.checked) {
@@ -71,6 +72,32 @@
     control.addEventListener('change', () => render());
   }
   byId('preview-refresh').addEventListener('click', () => render());
+  const capture = byId('deck-screen-capture');
+  capture.addEventListener('click', async () => {
+    capture.disabled = true;
+    capture.textContent = 'Capturing…';
+    try {
+      const {token} = await api('command/capture-screen', {});
+      const deadline = Date.now() + 65000;
+      while (Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        const result = await api('command/capture-screen', {token});
+        if (result.png) {
+          const link = document.createElement('a');
+          link.download = 'BATDECK-screen.png';
+          link.href = 'data:image/png;base64,' + result.png;
+          link.click();
+          return;
+        }
+      }
+      throw new Error('No screenshot arrived. Check that the updated deck is connected and awake.');
+    } catch (error) {
+      showError(error);
+    } finally {
+      capture.disabled = false;
+      capture.textContent = 'Capture Deck Screen';
+    }
+  });
   byId('firmware-preview-open').addEventListener('click', () => {
     dialog.showModal();
     render();

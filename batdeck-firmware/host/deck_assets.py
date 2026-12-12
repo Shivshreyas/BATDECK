@@ -56,7 +56,7 @@ def media_artwork(raw):
     with Image.open(BytesIO(raw), formats=('PNG', 'JPEG', 'GIF', 'WEBP')) as image:
         if image.width * image.height > 16_000_000:
             return '', b''
-        frame = ImageOps.fit(ImageOps.exif_transpose(image).convert('RGBA'), (SIZE, SIZE))
+        frame = ImageOps.fit(ImageOps.grayscale(ImageOps.exif_transpose(image)), (SIZE, SIZE)).convert('RGBA')
         blob = encode_frames([frame], [100])
     return 'im:' + hashlib.sha256(blob).hexdigest()[:12], blob
 

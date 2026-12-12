@@ -195,6 +195,12 @@ The current priority is the BATDECK companion on Windows. Verify the opening Das
 
 The future hosted configurator follows the VIA model. The first milestone is an HTTPS site that connects to a plugged-in deck via Web Serial, reads the current layout, saves a key change, and confirms the change survives a power cycle. Validate Chrome on Windows and macOS before extending direct configuration to icons, brightness, or dashboard widgets. System-wide macros, per-app audio, and PC telemetry remain companion features.
 
+## Feature to-do
+
+- [ ] **Bluetooth keyboard mode.** Pair BATDECK with a computer as a Bluetooth LE keyboard. Verify that play/pause, track navigation, volume, mute, and simple keyboard shortcuts work with the companion closed. Keep per-app audio controls and PC telemetry in the companion.
+- [ ] **Stand-alone phone setup.** Open a local setup page from Quick Settings to configure Wi-Fi, city, time zone, and clock format.
+- [ ] **Home Assistant controls.** Revisit once a Home Assistant instance is available. Start with a desk light toggle and configurable scenes.
+
 ## Flashing and recovery
 
 Flashing will replace the running factory application. Before doing it, preserve a verified full 32 MB flash backup and confirm the factory recovery image and recovery procedure. Use the board's ESP32-P4 programming USB/UART port and identify its COM number in Device Manager; do not guess the port. Activate the matching ESP-IDF 6.1 EIM profile, open the BATDECK firmware project, and use `idf.py -p COMx flash monitor` only after the build, partition table, flash-size setting, and port have been checked. Do not flash Tessera's current Guition/CrowPanel binaries to this Waveshare board.

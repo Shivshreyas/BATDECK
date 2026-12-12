@@ -59,8 +59,10 @@ function applyProgramDetails(result,index=0) {
   });
   toast(`“${result.name}” now uses the program icon and focuses an open window.`);
 }
+let programPickerAction=null;
 async function installProgram(target,id=selected) {
   if(!target)return;
+  if(programPickerAction)return programPickerAction(target);
   const result=await api('command/program',{target});
   placeProgram(result,id);
 }
@@ -82,14 +84,15 @@ function renderProgramResults() {
   const list=$('#program-results');
   list.replaceChildren(...matches.map(item=>{
     const choice=button('',()=>installProgram(item.target).catch(showError),'program-choice',`Put ${item.name} on the selected key`);
-    choice.dataset.program=item.index;choice.dataset.label=item.name;choice.append(text('span',item.name.slice(0,1).toUpperCase(),'program-symbol'),
-      element('span',{},text('strong',item.name),text('small','Drag to a key or click for the selected slot')));
+    if(!programPickerAction)choice.dataset.program=item.index;choice.dataset.label=item.name;choice.append(text('span',item.name.slice(0,1).toUpperCase(),'program-symbol'),
+      element('span',{},text('strong',item.name),text('small',programPickerAction?'Use this app for the shortcut':'Drag to a key or click for the selected slot')));
     return choice;
   }));
   if(!matches.length)list.append(element('div',{class:'program-empty'},text('strong','No programs found'),text('span','Try a shorter search term, or use “Choose program file”.')));
   $('#program-count').textContent=`${matches.length} of ${installedPrograms.length} programs`;
 }
-async function openProgramPicker() {
+async function openProgramPicker(onPick=null) {
+  programPickerAction=typeof onPick==='function'?onPick:null;
   const dialog=$('#program-dialog');
   dialog.show();$('#program-results').replaceChildren(text('p','Reading the installed programs …','hint program-loading'));
   try {
@@ -110,18 +113,28 @@ function timeoutField(index,action) {
 }
 function editAction(index,key,value) {mutate(()=>activeActions()[index][key]=value,false,editKey('action',index,key));}
 /* Groups a run of inspector rows under a collapsible heading. Wrapped last-first so the earlier indexes stay valid. */
-let inspectorTab='look';  // which group of key settings shows: look, actions or more
+let inspectorTab='look';
 function wrapSection(panel,from,to,title,open,cls='') {
   const nodes=[...panel.children].slice(from,to);if(!nodes.length)return;
   const section=element('details',{class:'inspector-section '+cls});section.open=open;
   panel.insertBefore(section,nodes[0]);section.append(text('summary',title),element('div',{class:'section-body'},...nodes));
 }
+function inspectorTabs(steps) {
+  return element('div',{class:'inspector-tabs',role:'tablist','aria-label':'Key settings'},...[['look','Appearance'],['actions',steps?`Actions · ${steps}`:'Actions'],['more','Live'],['library','Library']].map(([id,name])=>{
+    const tab=button(name,()=>{inspectorTab=id;renderInspector();$('#inspector .inspector-tab.on')?.focus();},'inspector-tab'+(inspectorTab===id?' on':''));tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(inspectorTab===id));return tab;}));
+}
 function renderInspector() {
   syncEditList();const controls='input,select,textarea,button,summary';
-  recording=null;const panel=$('#inspector'),base=current(),b=appearance(),focusAt=[...panel.querySelectorAll(controls)].indexOf(document.activeElement);panel.replaceChildren();
+  recording=null;
+  const panel=$('#inspector'), library=$('#library'), base=current(), b=appearance();
+  const focusAt=[...panel.querySelectorAll(controls)].indexOf(document.activeElement);
+  const libraryOpen=inspectorTab==='library';
+  library.hidden=!libraryOpen;
+  panel.replaceChildren(inspectorTabs(b ? activeActions()?.length||0 : 0),library);
+  rovingTabs('#inspector .inspector-tabs');
+  if(libraryOpen)return;
   panel.append(element('div',{class:'inspector-title'},element('div',{},text('div',`KEY ${String(selected).padStart(2,'0')}`,'section-label'),b?null:text('h2','An empty slot'))));
-  const firstField=panel.children.length;
-  if(!b){panel.append(element('div',{class:'empty-inspector'},text('strong','What do you want here?'),text('p','Drag an action here from the action list. Or pick one of the shortcuts below.')));
+  if(!b){panel.append(element('div',{class:'empty-inspector'},text('strong','What do you want here?'),text('p','Drag an action here from Library, or pick a shortcut below.')));
     panel.append(button('▦ Choose installed program',openProgramPicker,'add-action'),button('＋ Add hotkey',()=>addAction('hotkey'),'add-action'),button('▱ Open file or program',()=>addAction('open'),'add-action'),button('▶ Play / pause',()=>addAction('preset:3'),'add-action'));if(clipboard)panel.append(button('Paste copied key',pasteButton,'add-action'));return;}
   const previewLabel=text('span',resolveLabel(b.label)||' ','prop-label');
   const meter=text('small','','label-meter');
@@ -134,7 +147,7 @@ function renderInspector() {
   const color=element('input',{type:'color',value:b.color||'#35D07F','aria-label':'Other icon color',title:'Other icon color'});
   color.addEventListener('input',()=>{mutate(()=>setColor(color.value),false,editKey('color'));panel.querySelector('.prop-icon')?.replaceWith(iconVisual(current().icon,color.value,'prop-icon'));});
   const selectedIcon=packIcons.get(b.icon);
-  const iconButton=button(`${selectedIcon?.name||iconNames[b.icon]||'Default icon'} · Choose …`,openIcons,'prop-field');
+  const iconButton=button(`${selectedIcon?.name||iconNames[b.icon]||'Default icon'} · Choose icon…`,openIcons,'prop-field');
   const upload=element('input',{type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',hidden:'hidden'});upload.onchange=()=>chooseImage(upload.files[0]).catch(showError);
   const sizeField=field('Text size',String(base.title?.size||16),v=>mutate(()=>{base.title??={};base.title.size=Number(v);}),{values:['16','20','24','28']});
   const positionField=field('Position',base.title?.position||'bottom',v=>mutate(()=>{base.title??={};base.title.position=v;}),{values:[['bottom','Bottom'],['top','Top'],['middle','Middle'],['hidden','Hide text']]});
@@ -153,7 +166,7 @@ function renderInspector() {
   if(widget)previewLabel.textContent=widgetText(base).label;
   // a widget draws its own text, so its title, icon and text rows would do nothing
   panel.append(element('div',{class:'prop-card'},head,element('div',{class:'prop-preview'},iconVisual(b.icon,b.color,'prop-icon'),previewLabel),
-    element('div',{class:'prop-rows'},...(widget?[]:[titleRow,row('Icon',iconButton,button('Image …',()=>upload.click(),'outline'),upload),row('Icon color',swatches)]),
+    element('div',{class:'prop-rows'},...(widget?[]:[titleRow,row('Icon',iconButton,button('Upload custom icon…',()=>upload.click(),'outline'),upload),row('Icon color',swatches)]),
       actionRow(first,toActions,row),...(widget?[]:[textRow]),...(wideRows(base,row)),renderStyle(row))));
   const confirm=element('label',{class:'check-option'},element('input',{type:'checkbox'}),element('span',{},text('strong','Hold to confirm'),text('small','The panel runs the key only after a 0.6 s hold, so a brush does nothing.')));
   const confirmBox=confirm.querySelector('input');confirmBox.checked=base.confirm===true;
@@ -178,12 +191,9 @@ function renderInspector() {
   wrapSection(panel,bindStart,actionsStart,'Live value and binding',false,'extras');
   wrapSection(panel,typeStart,bindStart,'Key type',false,'kind');
   // Tabs: one group of settings at a time instead of a stack of folded sections.
-  const steps=activeActions()?.length||0,others=otherTriggerRows(base,row);
+  const others=otherTriggerRows(base,row);
   const groups={look:[panel.querySelector('.prop-card')],actions:[...panel.querySelectorAll(':scope>.kind,:scope>.handling')],more:[...panel.querySelectorAll(':scope>.extras')]};
   if(others.length)panel.querySelector('.handling .section-body')?.prepend(element('div',{class:'other-triggers'},...others));
-  const tabs=element('div',{class:'inspector-tabs',role:'tablist','aria-label':'Key settings'},...[['look','Look'],['actions',steps?`Actions · ${steps}`:'Actions'],['more','Live']].map(([id,name])=>{
-    const tab=button(name,()=>{inspectorTab=id;renderInspector();},'inspector-tab'+(inspectorTab===id?' on':''));tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(inspectorTab===id));return tab;}));
-  panel.insertBefore(tabs,panel.children[firstField]);rovingTabs('#inspector .inspector-tabs');
   for(const [id,nodes] of Object.entries(groups))for(const node of nodes){if(!node)continue;node.hidden=id!==inspectorTab;if(node.classList.contains('inspector-section')){node.open=true;node.classList.add('tabbed');}}
   // what applies to the whole key sits under the tabs, so it shows on every tab
   panel.append(element('div',{class:'inspector-footer'},element('div',{class:'inspector-tools'},button('Test',()=>testButton().catch(showError),'outline'),button('Copy',copyButton,'outline'),button('Paste',pasteButton,'outline'),button('Clear',clearButton,'quiet danger','Clear this key')),
@@ -493,6 +503,19 @@ function deletePage() {
   const lost=keysWith(a=>['page','folder'].includes(a.type)&&a.page===old).filter(place=>!place.startsWith(old+' '));
   changePage(null);toast(`Page “${old}” was deleted${withKeys(keys)}.${lostSteps(lost,'opened it')}`,true);
 }
+function movePage(source, target) {
+  const owner=config.profiles[profile],entries=Object.entries(owner.pages);
+  const from=entries.findIndex(([name])=>name===source);
+  const to=entries.findIndex(([name])=>name===target);
+  if(from<0||to<0||from===to)return;
+  entries.splice(to,0,entries.splice(from,1)[0]);
+  const reordered=Object.fromEntries(entries);
+  if(Object.keys(reordered).some((name,index)=>name!==entries[index][0]))
+    return toast('Rename pages named only with a number before moving them.');
+  mutate(()=>{owner.pages=reordered;},false);
+  renderAll();
+  [...$('#page-list').children].find(tab=>tab.dataset.page===source)?.focus();
+}
 function pageSettings() {dialog('Page settings',[{name:'name',label:'Page name',value:page,required:true,maxLength:100}],values=>{
   const name=values.name.trim();
   if(!name||(name!==page&&config.profiles[profile].pages[name]))throw new Error('Choose a new page name.');
@@ -726,7 +749,7 @@ document.addEventListener('keydown',event=>{
     if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?items.length-1:(at+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next].focus();return;}}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save().then(()=>toast('All changes are saved.')).catch(showError);return;}
   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.querySelector('dialog:modal'))return;
-  if(event.key==='/'&&editorView==='keys'&&!event.ctrlKey&&!event.altKey){event.preventDefault();setLibraryOpen(true);$('#action-search').focus();$('#action-search').select();return;}
+  if(event.key==='/'&&editorView==='keys'&&!event.ctrlKey&&!event.altKey){event.preventDefault();inspectorTab='library';renderInspector();$('#action-search').focus();$('#action-search').select();return;}
   if(event.key==='?'){event.preventDefault();$('#shortcuts-dialog').showModal();return;}
   const onDeck=editorView==='keys'&&(!document.activeElement||document.activeElement===document.body||document.activeElement.closest('#deck-grid'));
   if(event.key==='F2'&&onDeck&&current()){event.preventDefault();renameButton();return;}
@@ -769,7 +792,7 @@ window.addEventListener('blur',()=>hideKeyMenu(false));window.addEventListener('
 // embedded browser windows where native HTML drag/drop can be intercepted.
 document.addEventListener('pointerdown',event=>{
   if(event.button!==0||!config)return;
-  const source=event.target.closest('[data-slot],[data-action],[data-step],[data-program]');if(!source)return;
+  const source=event.target.closest('[data-slot],[data-action],[data-step],[data-program],[data-page]');if(!source)return;
   if(source.dataset.step!==undefined&&event.target.closest('input,select,textarea,button,label'))return;
   if(source.dataset.slot&&!visibleButtons().some(b=>b.id===Number(source.dataset.slot)))return;
   drag={source,x:event.clientX,y:event.clientY,id:event.pointerId,active:false,ghost:null};
@@ -778,12 +801,12 @@ document.addEventListener('pointerdown',event=>{
 document.addEventListener('pointermove',event=>{
   if(!drag||drag.id!==event.pointerId)return;
   if(!drag.active&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<7)return;
-  if(!drag.active){drag.active=true;drag.label=drag.source.dataset.slot?'Move key '+drag.source.dataset.slot:drag.source.dataset.label||drag.source.innerText.split('\n')[0];drag.ghost=text('div',drag.label,'drag-ghost');document.body.append(drag.ghost);document.body.classList.add('dragging');if(drag.source.dataset.program!==undefined)$('#program-dialog').classList.add('drag-through');}
+  if(!drag.active){drag.active=true;drag.label=drag.source.dataset.slot?'Move key '+drag.source.dataset.slot:drag.source.dataset.page||drag.source.dataset.label||drag.source.innerText.split('\n')[0];drag.ghost=text('div',drag.label,'drag-ghost');document.body.append(drag.ghost);document.body.classList.add('dragging');if(drag.source.dataset.program!==undefined)$('#program-dialog').classList.add('drag-through');}
   drag.ghost.style.left=(event.clientX+15)+'px';drag.ghost.style.top=(event.clientY+15)+'px';
   document.querySelectorAll('.drag-over').forEach(n=>n.classList.remove('drag-over'));
-  const targets=drag.source.dataset.step!==undefined?'[data-step]':drag.source.dataset.slot?'[data-slot],[data-page]':'[data-slot]';  // a key can also go to a page tab
+  const targets=drag.source.dataset.page!==undefined?'[data-page]':drag.source.dataset.step!==undefined?'[data-step]':drag.source.dataset.slot?'[data-slot],[data-page]':'[data-slot]';  // a key can also go to a page tab
   const over=document.elementFromPoint(event.clientX,event.clientY)?.closest(targets);over?.classList.add('drag-over');
-  if(drag.source.dataset.step===undefined)drag.ghost.textContent=over?.dataset.page!==undefined?`Move to page ${over.dataset.page}`:over?dropHint(drag.source,Number(over.dataset.slot)):drag.label;
+  if(drag.source.dataset.step===undefined&&drag.source.dataset.page===undefined)drag.ghost.textContent=over?.dataset.page!==undefined?`Move to page ${over.dataset.page}`:over?dropHint(drag.source,Number(over.dataset.slot)):drag.label;
 });
 /* What a drop on `slot` does, shown in the ghost: a taken key is swapped, gets the action as its next step, or is replaced. */
 function dropHint(source,slot) {
@@ -800,7 +823,8 @@ function endDrag(event,cancel=false) {
   suppressClick=true;setTimeout(()=>suppressClick=false,0);
   const target=document.elementFromPoint(event.clientX,event.clientY);
   const slot=Number(target?.closest('[data-slot]')?.dataset.slot),pageTab=target?.closest('[data-page]')?.dataset.page;
-  if(value.source.dataset.slot&&pageTab!==undefined)moveToPage(Number(value.source.dataset.slot),pageTab);
+  if(value.source.dataset.page!==undefined&&pageTab!==undefined)movePage(value.source.dataset.page,pageTab);
+  else if(value.source.dataset.slot&&pageTab!==undefined)moveToPage(Number(value.source.dataset.slot),pageTab);
   else if(value.source.dataset.program!==undefined&&slot){const program=installedPrograms[Number(value.source.dataset.program)];if(program)installProgram(program.target,slot).catch(showError);}
   else if(value.source.dataset.action&&slot)addAction(value.source.dataset.action,slot);
   else if(value.source.dataset.slot&&slot)moveSlot(Number(value.source.dataset.slot),slot);
@@ -815,6 +839,7 @@ async function start() {
   if(code){window.history.replaceState(null,'',location.pathname);const response=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-Deck-Launch':code},body:'{}'});if(!response.ok)throw new Error('Open the program with Tessera.cmd.');deckSession=(await response.json()).session;try{sessionStorage.setItem('deck-session',deckSession);}catch{}}
   if(typeof restoreEditorTheme==='function') void restoreEditorTheme();
   if(typeof restoreDashboardWidgets==='function') void restoreDashboardWidgets();
+  if(typeof loadDeviceDashboard==='function') void loadDeviceDashboard();
   const state=await api('config');config=state.config;revision=state.revision;savedBase=clone(config);if(state.error)setTimeout(()=>{setSaveState('Not saved · '+state.error,'Your configuration file could not be read; open More → Restore a backup …');configError=state.error;renderStatusBar();},0);profile=config.default_profile||Object.keys(config.profiles)[0];page=Object.keys(config.profiles[profile].pages)[0];
   try{const [,catalog]=await Promise.all([loadIconPack(),api('action-packs')]);actionCatalog=catalog;hostRules=catalog.rules||{};}catch(error){toast('The add-on packs could not be loaded. '+error.message);}
   renderAll();renderLibrary();setSaveState('✓ Configuration ready');await pollStatus();
@@ -831,8 +856,9 @@ async function start() {
   $('#shortcuts-bar').onclick=()=>$('#shortcuts-dialog').showModal();
   $('#shortcuts-close').onclick=()=>$('#shortcuts-dialog').close();$('#undo').onclick=()=>undo();$('#redo').onclick=()=>undo(true);
   $('#icons-close').onclick=()=>$('#icon-dialog').close();
+  $('#program-dialog').addEventListener('close',()=>{programPickerAction=null;});
   $('#programs-close').onclick=()=>$('#program-dialog').close();
-  $('#program-browse').onclick=async()=>{try{const result=await api('command/pick',{kind:'program'});if(result.target)placeProgram(result);}catch(error){showError(error);}};
+  $('#program-browse').onclick=async()=>{try{const result=await api('command/pick',{kind:'program'});if(result.target){if(programPickerAction)await programPickerAction(result.target);else placeProgram(result);}}catch(error){showError(error);}};
   $('#program-search').oninput=renderProgramResults;
   $('#form-dialog [value=cancel]').onclick=()=>$('#form-dialog').close();
   $('#icon-search').oninput=$('#icon-category').onchange=()=>{iconPage=0;renderIconResults();};
@@ -847,24 +873,9 @@ async function start() {
   $('#host-toggle').onclick=startHost;
   api('command/setup-state',{}).then(state=>{setupState=state;renderStatusBar();}).catch(()=>{});  // without it the firmware hint just shows
   $('#reload').onclick=async()=>{if(dirty&&!await confirmDialog('Reload the configuration?','Your unsaved changes here are discarded and the configuration is read again from the PC.',{ok:'Discard and reload',danger:true}))return;try{const state=await api('config');config=state.config;savedBase=clone(config);revision=state.revision;dirty=false;conflicted=false;configError=state.error||'';history=[];future=[];$('#reload').hidden=true;renderAll();renderStatusBar();setSaveState('✓ Configuration reloaded');}catch(error){showError(error);}};
-  setupLibraryDrawer();setupMoreMenu();fitDevice();window.addEventListener('resize',fitDevice);tickClock();setInterval(tickClock,10000);
+  setupMoreMenu();fitDevice();window.addEventListener('resize',fitDevice);tickClock();setInterval(tickClock,10000);
   $('#sync').onchange=()=>{if($('#sync').checked)syncPanel();};
   pollStatus();setInterval(()=>pollStatus(true),1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollStatus(true);});
-}
-
-/* The action list folds into a narrow strip, so the deck and the key's settings get the room while nothing is being added. */
-function setLibraryOpen(open) {
-  const toggle=$('#library-toggle');$('#deck-view').classList.toggle('library-closed',!open);
-  toggle.setAttribute('aria-expanded',String(open));toggle.title=open?'Hide the action list':'Show the action list';
-  toggle.replaceChildren(text('span','Actions'),element('span',{'aria-hidden':'true',text:open?'›':'‹'}));
-  try{localStorage.setItem('tessera-library-open',open?'1':'0');}catch{}
-  fitDevice();  // the deck column changes width
-}
-function setupLibraryDrawer() {
-  const library=$('.library');library.id='library';
-  library.prepend(element('button',{id:'library-toggle',class:'library-toggle',type:'button','aria-controls':'library',
-    onclick:()=>setLibraryOpen($('#deck-view').classList.contains('library-closed'))}));
-  setLibraryOpen((()=>{try{return localStorage.getItem('tessera-library-open')!=='0';}catch{return true;}})());
 }
 
 function otherTriggerRows(base, row) {

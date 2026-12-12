@@ -108,13 +108,27 @@ async function loadIconPack() {
 }
 function saveIconPreferences() {api('icon-preferences',iconPreferences).catch(error=>toast('Icon choice kept, but the favorites list could not be saved: '+error.message));}
 let iconPick = null;  // when set, a chosen icon goes here instead of to the selected key
-document.getElementById('icon-dialog')?.addEventListener('close',()=>{iconPick=null;});  // closed without a choice
+document.getElementById('icon-dialog')?.addEventListener('close',()=>{iconPick=null;iconifyRun++;});
+async function showIconSource(online) {
+  $('#icon-source-online').setAttribute('aria-pressed',String(online));
+  $('#icon-source-local').setAttribute('aria-pressed',String(!online));
+  for(const id of ['icon-online-form','iconify-results','iconify-note'])$('#'+id).hidden=!online;
+  $('#icon-local').hidden=online;
+  if(online){$('#iconify-query').focus();return;}
+  iconifyRun++;
+  await loadIconPack();
+  renderIconResults();
+  $('#icon-search').focus();
+}
 async function openIcons() {
-  try {
-    await loadIconPack();iconPage=0;
-    // Online icons become images, which only keys can show: a rail shortcut (iconPick) gets the library alone.
-    document.querySelector('.icon-online').hidden=!!iconPick;if(iconPick){$('#iconify-results').hidden=true;$('#iconify-note').hidden=true;}$('#icon-search').value='';renderIconResults();$('#icon-dialog').showModal();$('#icon-search').focus();
-  }catch(error){iconPick=null;showError(error);}
+  const view=$('#icon-dialog');
+  $('#icon-source').hidden=!!iconPick;
+  $('#icon-search').value='';
+  $('#iconify-query').value='';
+  $('#iconify-results').replaceChildren(text('p','Search online to preview icons here.','hint'));
+  iconPage=0;
+  view.showModal();
+  await showIconSource(!iconPick).catch(showError);
 }
 function renderIconResults() {
   if(!iconPack)return;
@@ -479,6 +493,14 @@ function renderPages() {
   $('#page-list').replaceChildren(...Object.keys(config.profiles[profile].pages).map(name=>{
     const item=button(name,()=>{showPage(profile,name);renderAll();syncPanel();},'page-chip'+(page===name?' active':''));
     item.dataset.page=name;  // a key dragged here moves to that page
+    item.title='Drag to reorder pages';
+    item.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight');
+    item.addEventListener('keydown',event=>{
+      if(!event.altKey||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+      event.preventDefault();event.stopPropagation();
+      const neighbor=event.key==='ArrowLeft'?item.previousElementSibling:item.nextElementSibling;
+      if(neighbor)movePage(name,neighbor.dataset.page);
+    });
     item.setAttribute('aria-current',page===name?'page':'false');return item;
   }));
   rovingTabs('#page-list',false);
@@ -605,7 +627,7 @@ function applyZoom() {
 function fitDevice() {
   applyZoom();
   const frame=$('#device-frame'),screen=$('#device-screen');if(!frame||!screen||!frame.clientWidth)return;
-  const scale=frame.clientWidth/1024;screen.style.transform=`scale(${scale})`;frame.style.height=`${600*scale}px`;
+  const scale=frame.clientWidth/screen.offsetWidth;screen.style.transform=`scale(${scale})`;
 }
 function tickClock() {const clock=$('#screen-clock');if(clock)clock.textContent=new Date().toTimeString().slice(0,5);}
 function setupMoreMenu() {

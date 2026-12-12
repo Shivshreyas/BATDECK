@@ -204,7 +204,7 @@ html body #inspector .size-pick button i{display:flex;gap:2px}
 html body #inspector .size-pick button i b{width:12px;height:10px;border-radius:3px;background:currentColor;opacity:.7}
 html body #inspector .size-pick button small{font-size:13px}
 html body #inspector .size-pick button.on{border-color:var(--accent) !important;color:var(--accent) !important;background:var(--card2) !important}
-html body #inspector .prop-row:nth-child(2) .prop-value{flex-wrap:nowrap}
+html body #inspector .prop-row:nth-child(2) .prop-value{flex-wrap:wrap}
 html body #inspector .prop-row:nth-child(2) .prop-value>.prop-field{flex:1 1 auto !important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html body #inspector .prop-row:nth-child(2) .prop-value>button:not(.prop-field){flex:none}
 
@@ -361,45 +361,36 @@ html body .primary.danger-button{background:var(--red);color:#1A0707}
 .welcome-steps .outline{margin-top:auto;align-self:flex-start;font-size:13px;padding:7px 12px}
 html body .release-notes{white-space:pre-wrap;font:inherit;font-size:13px;color:var(--soft);margin:8px 0 0;max-height:160px;overflow:auto}
 
-/* Layout: the only place that sets the zoom, the heights and the columns (style.css and streamdeck.css no longer do).
-   Up to 900 px everything stacks; up to 1279 px the key's settings sit under the deck; from 1280 px they get their own
-   column beside it. The action list on the right folds into a narrow strip (.library-closed, set by setLibraryOpen). */
+/* Home editor: the deck and the selected key share one workspace. */
 html body .appbar,html body .shell,html body .status-bar,html body #toast{zoom:var(--z)}
-html body #deck-view{--lib:260px;background:var(--bg);min-width:0}
-html body #deck-view.library-closed{--lib:52px}
-html body .workspace{min-width:0;padding:22px 32px 6px;background:none;display:flex;flex-direction:column;align-items:center;gap:14px}
-html body .toolbar,html body .deck-card,html body .syncbar{width:min(100%,var(--col));max-width:none;margin-left:auto;margin-right:auto;box-sizing:border-box}
-html body #inspector{order:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px;margin:8px 0 0;padding:14px 32px 56px;background:transparent;border:0;box-sizing:border-box}
-html body #inspector>*{width:min(100%,var(--col));max-width:none;flex:none;box-sizing:border-box}
-html body .library{order:2;min-width:0;box-sizing:border-box;padding:13px 0 18px;overflow-y:auto}
+html body #deck-view{background:var(--bg);min-width:0}
+html body .workspace{min-width:0;padding:28px clamp(16px,3vw,40px);background:none;display:flex;flex-direction:column;align-items:center;gap:14px}
+html body .toolbar,html body .deck-card,html body .syncbar{width:min(100%,880px);max-width:none;margin-inline:auto;box-sizing:border-box}
+html body #inspector{min-width:0;display:flex;flex-direction:column;align-items:center;gap:12px;margin:0;padding:22px 18px 32px;background:var(--panel);border:0;box-sizing:border-box}
+html body #inspector>*{width:min(100%,880px);max-width:none;flex:none;box-sizing:border-box}
+html body #inspector .library{padding:0;border:0;background:none}
+html body #inspector .library h2{max-width:none;margin:6px 0 12px}
+html body #inspector .inspector-tab{font-size:13px;padding-inline:5px}
+html body #inspector .inspector-title{display:block;margin:0}
+html body #inspector .inspector-title .section-label{margin:0;color:var(--muted)}
+html body .toolbar .editor-heading{font-size:24px;font-weight:650;letter-spacing:-.02em}
+html body .toolbar .profile-select>span{display:inline;font-size:12px}
+html body .toolbar .profile-select select{font-size:14px !important;padding:4px 23px 4px 8px !important;border:1px solid var(--line) !important;border-radius:8px !important}
+html body .deck-card .device-frame{width:min(100%,760px);max-width:none;aspect-ratio:689 / 518;margin:0 auto;border-radius:16px;overflow:hidden;background:var(--deck-surface,var(--card))}
+html body .device-frame .device-screen{width:689px;height:518px !important}
+html body .deck-card .syncbar{width:min(100%,760px);margin-inline:auto}
 @media(min-width:901px){
   html,html body{height:100vh;overflow:hidden}
-  /* Inside the zoomed .shell a length is zoomed too, so the window height is divided by the zoom first. */
   html body .shell,html body .rail,html body .screens,html body #deck-view{height:calc(100vh / var(--z) - 64px);min-height:0}
   html body .rail{top:0;box-sizing:border-box;padding-bottom:20px}
-  html body #deck-view{display:grid;grid-template-columns:minmax(0,1fr) var(--lib);grid-template-areas:"work library" "inspector library";grid-template-rows:auto 1fr;align-items:start;overflow-x:hidden;overflow-y:auto}
-  html body .workspace{grid-area:work;overflow:visible;height:auto}
-  html body #inspector{grid-area:inspector;overflow:visible;height:auto}
-  html body .library{grid-area:library;position:sticky;top:0;align-self:start;height:calc(100vh / var(--z) - 64px)}
-}
-@media(min-width:1280px){
-  /* The deck, the key's settings and the action list each scroll on their own. */
-  html body #deck-view{grid-template-columns:minmax(0,1fr) clamp(380px,26vw,420px) var(--lib);grid-template-areas:"work inspector library";grid-template-rows:minmax(0,1fr);overflow:hidden}
-  html body .workspace,html body #inspector,html body .library{position:static;align-self:stretch;height:auto;min-height:0;overflow-y:auto}
-  html body #inspector{margin:0;padding:18px 20px 56px;border-left:1px solid var(--line)}
-  html body #inspector>*{width:100%}
+  html body #deck-view{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,28vw,410px);grid-template-rows:minmax(0,1fr);overflow:hidden}
+  html body .workspace,html body #inspector{position:static;min-height:0;height:auto;overflow-y:auto}
+  html body #inspector{border-left:1px solid var(--line)}
 }
 @media(max-width:900px){
   html body #deck-view{display:flex;flex-direction:column;height:auto}
-  html body .workspace{padding:20px 16px 8px}
-  html body #inspector{padding:14px 16px 24px}
-  html body .library{max-height:55vh;border-top:1px solid var(--line)}
+  html body #inspector{border-top:1px solid var(--line)}
 }
-html body .library-toggle{display:flex;align-items:center;gap:6px;height:32px;margin:0 14px 8px auto;padding:0 10px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--soft);font-weight:600;font-size:13px;cursor:pointer}
-html body .library-toggle:hover{background:var(--card2);color:var(--text)}
-html body #deck-view.library-closed .library{padding:13px 0;overflow:hidden}
-html body #deck-view.library-closed .library>:not(.library-toggle){display:none}
-html body #deck-view.library-closed .library-toggle{writing-mode:vertical-rl;width:36px;height:auto;margin:0 auto;padding:12px 0;justify-content:center}
 
 /* Readable sizes: the older themes set many controls to 10-11 px. Text is at least 14 px, names and labels 13 px. */
 html body .connection,html body .appbar .quiet,html body .appbar .outline{font-size:13px}
@@ -423,6 +414,8 @@ html body .release-notes{white-space:pre-wrap;font:inherit;font-size:12px;color:
 /* Key editing: an unfinished key, a page tab as a drop target, the step type select */
 .deck-key .draft-dot{position:absolute;right:9px;bottom:9px;width:10px;height:10px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 2px #0d1417}
 html body .syncbar .draft-link{display:block;padding:4px 0 0;color:var(--amber);text-align:left;font-size:12px}
+html body .page-chip{cursor:grab;touch-action:pan-y}
+html body .page-chip:active{cursor:grabbing}
 html body .page-chip.drag-over{outline:2px dashed var(--accent);outline-offset:2px}
 html body #inspector .step-header strong{display:flex;align-items:center;gap:6px;min-width:0}
 html body #inspector .step-header .step-type{margin-top:0;width:auto;min-width:0;flex:1;font-weight:600}
@@ -526,3 +519,26 @@ html body .appbar .panel-status{position:absolute;z-index:12;top:calc(100% + 8px
 .batdeck-mixer-options summary{cursor:pointer}
 .batdeck-mixer-options label,.batdeck-mixer-options select{margin-top:9px}
 @media(max-width:850px){.batdeck-mixer-layout{grid-template-columns:minmax(0,1fr)}}
+.batdeck-device-settings{margin-top:18px}
+.batdeck-device-settings>label,.batdeck-device-shortcuts label{display:grid;gap:5px;min-width:0;color:var(--muted)}
+.batdeck-device-settings>label,.batdeck-device-shortcuts{margin-top:14px}
+.batdeck-device-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.batdeck-device-shortcut{display:grid;align-content:space-between;gap:9px;padding:10px;background:var(--deck-surface);border:1px solid var(--line);border-radius:8px}
+.batdeck-device-shortcut>div{display:flex;align-items:center;gap:7px;min-width:0}
+.batdeck-device-shortcut strong{overflow-wrap:anywhere}
+.device-shortcut-icon{width:24px;height:24px;object-fit:contain}
+
+/* Online icon browser */
+#icon-dialog .icon-source{display:flex;gap:8px;margin:10px 0 4px}
+#icon-dialog .icon-source button{padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+#icon-dialog .icon-source button[aria-pressed=true]{background:var(--mint-dark);border-color:var(--accent)}
+#icon-dialog .icon-online{display:grid;grid-template-columns:minmax(0,1fr) minmax(94px,22%) auto;align-items:center}
+#icon-dialog .icon-online input{min-width:0}
+#icon-dialog #icon-local{display:flex;flex:1;min-height:0;flex-direction:column}
+#icon-dialog #iconify-results{align-content:start;grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+#icon-dialog #iconify-results>.hint{grid-column:1/-1;padding:16px}
+#icon-dialog #iconify-results .online{display:grid;justify-items:center;align-content:center;gap:5px;aspect-ratio:auto;min-height:116px;padding:8px}
+#icon-dialog #iconify-results .online span{max-width:100%;overflow-wrap:anywhere}
+#icon-dialog #iconify-results .online small{font-size:11px;color:var(--muted)}
+#icon-dialog #iconify-note{margin-top:12px}
+#icon-dialog #iconify-note a{color:var(--accent)}

@@ -15,6 +15,10 @@
 #include <lvgl.h>
 #include "src/misc/cache/instance/lv_image_cache.h"
 
+extern const lv_font_t deck_satoshi_16;
+extern const lv_font_t deck_satoshi_bold_30;
+extern const lv_font_t deck_mono_40;
+extern const lv_font_t deck_mono_72;
 extern const lv_font_t fq_font_dejavu_16;
 extern const lv_font_t fq_font_dejavu_20;
 extern const lv_font_t fq_font_dejavu_24;
@@ -43,6 +47,14 @@ const lv_font_t *fit(const lv_font_t *font) {
 /* From a label's top to its baseline. */
 int ascent(lv_obj_t *shown) {const auto *font=lv_obj_get_style_text_font(shown,LV_PART_MAIN);return lv_font_get_line_height(font)-font->base_line;}
 using namespace ui_palette;
+int key_theme=0;
+bool classic_layout=false;
+std::atomic<int> layout_to_save{-1};
+std::atomic<int> theme_to_save{-1};
+lv_obj_t *theme_buttons[KeyThemeCount]{};
+lv_obj_t *quick_settings_card=nullptr,*quick_settings_close=nullptr,*quick_mode_buttons[2]{};
+lv_obj_t *quick_layout_buttons[2]{};
+lv_style_t dashboard_surface_style;
 uint32_t mix(uint32_t from,uint32_t to,float t);
 /* A key marked "confirm" sends its press only after this long a hold; the lock badge unlocks after LockHoldMs. */
 constexpr uint32_t ConfirmMs=600,LockHoldMs=2000;
@@ -69,21 +81,34 @@ int view=ViewDashboard;
 int previous_view=ViewKeys;
 lv_obj_t *page_dots=nullptr;
 std::atomic<int> page_position{0},page_total{1};
-int navigation_start_y=0;
+int navigation_start_y=-1;
+lv_obj_t *quick_settings=nullptr,*quick_settings_handle=nullptr,*quick_settings_slider=nullptr;
+void open_quick_settings(lv_event_t *);
+void close_quick_settings();
 bool navigation_started_on_slider=false;
 bool navigation_started_on_dashboard_control=false;
-int vertical_transition=0;
 lv_obj_t *page_dot_items[12]{};
-lv_obj_t *dashboard_controls[7]{};
+lv_obj_t *page_motion_targets[ViewCount]{};
+lv_obj_t *dashboard_controls[12]{};
+lv_obj_t *dashboard_clock_card=nullptr;
+bool dashboard_focus=false;
+void dashboard_set_focus(bool focus);
 void build_dashboard();
+void select_dashboard_layout(bool classic);
+void apply_dashboard_theme();
+void refresh_command_rail();
+lv_obj_t *command_rail=nullptr,*command_buttons[6]{};
 void update_dashboard();
 lv_obj_t *head(lv_obj_t *parent,const char *title,lv_obj_t **summary);
-void animate_vertical(lv_obj_t *target) {
-    if(!vertical_transition)return;
-    lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,target);
-    lv_anim_set_exec_cb(&a,[](void *obj,int32_t y){lv_obj_set_style_translate_y(static_cast<lv_obj_t*>(obj),y,0);});
-    lv_anim_set_values(&a,vertical_transition,0);lv_anim_set_duration(&a,240);lv_anim_set_path_cb(&a,lv_anim_path_ease_out);lv_anim_start(&a);
-    vertical_transition=0;
+void animate_navigation(lv_obj_t *target, lv_anim_exec_xcb_t translate, int offset) {
+    lv_anim_t animation;
+    lv_anim_init(&animation);
+    lv_anim_set_var(&animation,target);
+    lv_anim_set_exec_cb(&animation,translate);
+    lv_anim_set_values(&animation,offset,0);
+    lv_anim_set_duration(&animation,220);
+    lv_anim_set_path_cb(&animation,lv_anim_path_ease_out);
+    lv_anim_start(&animation);
 }
 /* Model state that several widgets show. update() sets these on the LVGL task and bound widgets follow; a widget's
  * bindings go away with it when it is deleted. */
@@ -98,6 +123,7 @@ constexpr int KeyCols = 4, VisibleKeys = 12;
 constexpr int KeyCols = 6, VisibleKeys = DECK_MAX_BUTTONS;
 #endif
 lv_obj_t *keys_area=nullptr,*page_label=nullptr,*profile_label=nullptr;
+lv_obj_t *keys_home=nullptr,*keys_back=nullptr;
 lv_obj_t *keys[DECK_MAX_BUTTONS]{},*name_label[DECK_MAX_BUTTONS]{},*glyph_label[DECK_MAX_BUTTONS]{},*value_label[DECK_MAX_BUTTONS]{};
 lv_obj_t *sub_label[DECK_MAX_BUTTONS]{},*bar_fill[DECK_MAX_BUTTONS]{},*ring_arc[DECK_MAX_BUTTONS]{};
 bool gauge[DECK_MAX_BUTTONS]{};  /* ring_arc shows gauge_percent, not progress */
@@ -285,18 +311,34 @@ void header_back(lv_event_t *) {
     char line[40];snprintf(line,sizeof(line),"{\"type\":\"view\",\"v\":%d}",view);deck_model_queue_line(line);
 }
 void swipe(lv_event_t *) {
-    auto *indev=lv_indev_active();if(!indev||deck_model_locked()||!deck_model_host_linked(HostTimeoutMs))return;
+    auto *indev=lv_indev_active();if(!indev||deck_model_locked())return;
     const lv_dir_t dir=lv_indev_get_gesture_dir(indev);
-    lv_point_t point;lv_indev_get_point(indev,&point);
+    if(quick_settings){
+        if(dir==LV_DIR_TOP&&!navigation_started_on_slider){
+            lv_indev_wait_release(indev);
+            close_quick_settings();
+        }
+        return;
+    }
+    if(dir==LV_DIR_BOTTOM&&navigation_start_y>=0&&navigation_start_y<sc(24)&&
+       lv_screen_active()==screen&&!deck_model_dimmed()){
+        lv_indev_wait_release(indev);
+        open_quick_settings(nullptr);
+        return;
+    }
+    if(!deck_model_host_linked(HostTimeoutMs))return;
     if(view==ViewMixer&&navigation_started_on_slider)return;
     if(navigation_started_on_dashboard_control)return;
     confirm_stop();lv_indev_wait_release(indev);
-    if(dir==LV_DIR_RIGHT&&view==ViewStatus){
+    // Quick Settings has already handled the top-edge gesture above.
+    if(dir==LV_DIR_BOTTOM&&view==ViewDashboard)return;
+    if(dir==LV_DIR_RIGHT&&classic_layout&&view==ViewKeys){
+        set_view(ViewDashboard);deck_model_queue_line("{\"type\":\"nav\",\"do\":\"home\"}");
+    }else if(dir==LV_DIR_RIGHT&&view==ViewStatus){
         header_back(nullptr);
     }else if(dir==LV_DIR_LEFT&&view!=ViewStatus){
         previous_view=view;set_view(ViewStatus);deck_model_queue_line("{\"type\":\"view\",\"v\":3}");
     }else if(dir==LV_DIR_TOP||dir==LV_DIR_BOTTOM){
-        vertical_transition=dir==LV_DIR_TOP?32:-32;
         deck_model_queue_line(dir==LV_DIR_TOP?"{\"type\":\"nav\",\"do\":\"next\"}":"{\"type\":\"nav\",\"do\":\"prev\"}");
     }
 }
@@ -310,7 +352,7 @@ void wake_touch(lv_event_t *event) {
 }
 /* The deck: six by three keys, each in the slot its id names, so the panel shows what the editor shows. */
 uint32_t image_generation=0;bool image_missing=false;  /* a key waits for an image the host has not sent yet */
-struct ImageWait {char icon[DECK_ICON_NAME_MAX+1];int cx,cy;} image_wait[DECK_MAX_BUTTONS]{};  /* where it goes */
+struct ImageWait {char icon[DECK_ICON_NAME_MAX+1];int cx,cy;bool single;} image_wait[DECK_MAX_BUTTONS]{};  /* where it goes */
 char asked_images[DECK_MAX_BUTTONS][64]{};uint32_t asked_layout=0,asked_at=0;
 bool ask_once(const char *icon) {  /* each rebuild while images stream in would ask again and crowd out touches */
     if(asked_layout!=deck_model_buttons_version()||millis()-asked_at>60000){memset(asked_images,0,sizeof(asked_images));asked_layout=deck_model_buttons_version();asked_at=millis();}
@@ -340,6 +382,10 @@ void gauge_value(lv_obj_t *shown,const char *text) {
     lv_obj_set_height(shown,line);lv_obj_set_y(shown,mid-line/2);
 }
 void build_keys() {
+    const auto &theme=KeyThemes[key_theme];
+    lv_obj_set_style_bg_color(views[ViewKeys],lv_color_hex(theme.background),0);
+    lv_obj_set_style_bg_opa(views[ViewKeys],LV_OPA_COVER,0);
+    lv_obj_set_style_text_color(page_label,lv_color_hex(theme.text),0);
     /* Versions read before the copy: a change that lands during it bumps them again and is drawn next tick. */
     const uint32_t buttons_now=deck_model_buttons_version(),live_now=deck_model_live_version();
     if(button_version!=buttons_now)for(int id=0;id<=DECK_MAX_BUTTONS;++id)if(awaiting[id]){stale[id]=true;awaiting[id]=false;}
@@ -350,7 +396,10 @@ void build_keys() {
     confirm_ring=nullptr;confirm_slot=-1;  /* the clean below deletes a ring in progress */
     lv_obj_clean(keys_area);for(auto& image:images){lv_image_cache_drop(&image.descriptor);image=ImageTile{};}
     memset(keys,0,sizeof(keys));memset(ids,0,sizeof(ids));memset(flash_until,0,sizeof(flash_until));
-    const int Gap=sc(12),KeyW=(ContentW-(KeyCols-1)*Gap)/KeyCols,KeyH=(H-2*Top-HeadH-2*Gap)/3;
+    const int Gap=sc(8);
+    const int grid_width=lv_obj_get_style_width(keys_area,LV_PART_MAIN);
+    const int grid_height=lv_obj_get_style_height(keys_area,LV_PART_MAIN);
+    const int width_with_gap=grid_width+Gap,height_with_gap=grid_height+Gap;
     const int count=deck_model_button_count();
     bool covered[DECK_MAX_BUTTONS]{};
     for(int n=0;n<count;++n){deck_button_t wide{};
@@ -362,13 +411,18 @@ void build_keys() {
         const int slot=value.id-1;
         const int cells=value.span<2?1:(value.span>KeyCols-slot%KeyCols?KeyCols-slot%KeyCols:value.span);
         auto *tile=lv_button_create(keys_area);keys[slot]=tile;ids[slot]=value.id;
-        const int width=cells*KeyW+(cells-1)*Gap;
-        lv_obj_set_pos(tile,(slot%KeyCols)*(KeyW+Gap),(slot/KeyCols)*(KeyH+Gap));lv_obj_set_size(tile,width,KeyH);
-        base_bg[slot]=(value.style&DECK_STYLE_BG)?value.bg:Card;
-        flat(tile,base_bg[slot]);lv_obj_set_style_radius(tile,sc(17),0);
-        lv_obj_set_style_border_width(tile,1,0);lv_obj_set_style_border_color(tile,lv_color_hex(Line),0);
+        const int col=slot%KeyCols,row=slot/KeyCols;
+        const int x=col*width_with_gap/KeyCols,y=row*height_with_gap/3;
+        const int KeyW=(col+1)*width_with_gap/KeyCols-x-Gap;
+        const int KeyH=(row+1)*height_with_gap/3-y-Gap;
+        const int width=(col+cells)*width_with_gap/KeyCols-x-Gap;
+        lv_obj_set_pos(tile,x,y);lv_obj_set_size(tile,width,KeyH);
+        base_bg[slot]=(value.style&DECK_STYLE_BG)?value.bg:theme.tile;
+        flat(tile,base_bg[slot]);lv_obj_set_style_radius(tile,sc(16),0);
+        lv_obj_set_style_border_width(tile,1,0);lv_obj_set_style_border_color(tile,lv_color_hex(theme.outline),0);
         if(value.style&DECK_STYLE_BORDER){lv_obj_set_style_border_width(tile,2,0);lv_obj_set_style_border_color(tile,lv_color_hex(value.border),0);}
         lv_obj_add_style(tile,&key_down_style,LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(tile,lv_color_hex((value.style&DECK_STYLE_BG)?mix(value.bg,theme.text,.12f):theme.pressed),LV_STATE_PRESSED);
         const bool title_top=cells==1&&value.title_position==1;  /* the icon moves down to make room for the title */
         const int cx=cells>1?sc(58):KeyW/2,cy=cells>1?KeyH/2-sc(12):title_top?KeyH-sc(60):KeyH/2-16;
         auto image=deck_image_get(value.icon);
@@ -393,15 +447,15 @@ void build_keys() {
         } else if(image){
             auto& target=images[slot];target.image=image;target.widget=lv_image_create(tile);
             lv_obj_set_pos(target.widget,cx-image->width/2,cy-image->height/2);lv_obj_set_clickable(target.widget,false);
-            if(cells==1)lv_image_set_scale(target.widget,156);
+            if(cells==1)lv_image_set_scale(target.widget,180);
             image_frame(target);
-        } else if(!(glyph_label[slot]=glyph(tile,value.icon,cx,cy,44,value.color))){
+        } else if(!(glyph_label[slot]=glyph(tile,value.icon,cx,cy,52,value.color))){
             auto *symbol=glyph_label[slot]=label(tile,fallback_icon(value.icon),0,cy-26,KeyW,&lv_font_montserrat_48,value.color);  /* icon size, not scaled */
             lv_obj_set_style_text_align(symbol,LV_TEXT_ALIGN_CENTER,0);
         }
         if(!image&&!ring_arc[slot]&&!strncmp(value.icon,"im:",3)){
-            snprintf(image_wait[slot].icon,sizeof(image_wait[slot].icon),"%s",value.icon);image_wait[slot].cx=cx;image_wait[slot].cy=cy;}
-        const uint32_t ink=(value.style&DECK_STYLE_TEXT)?value.text:Text;
+            snprintf(image_wait[slot].icon,sizeof(image_wait[slot].icon),"%s",value.icon);image_wait[slot].cx=cx;image_wait[slot].cy=cy;image_wait[slot].single=cells==1;}
+        const uint32_t ink=(value.style&DECK_STYLE_TEXT)?value.text:theme.text;
         if(cells>1){
             /* Wide key: the title and a second line to the right of the icon, a progress bar underneath. */
             const int left=value.ring?sc(130):sc(112),room=width-left-sc(14);
@@ -414,9 +468,9 @@ void build_keys() {
             }
         } else {
         /* Text size, position and bold from the editor: bottom (the default), top, middle or hidden. */
-        const lv_font_t *font=&fq_font_dejavu_bold_20;const int px=lv_font_get_line_height(font);
+        const lv_font_t *font=&deck_satoshi_16;const int px=lv_font_get_line_height(font);
         const int y=value.title_position==1?sc(10):value.title_position==2?(KeyH-px)/2:KeyH-px-sc(17);
-        auto *name=name_label[slot]=label(tile,value.label,sc(18),y,KeyW-2*sc(18),font,ink);
+        auto *name=name_label[slot]=label(tile,value.label,sc(7),y,KeyW-2*sc(7),font,ink);
         lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);lv_obj_set_hidden(name,value.title_position==3);
         }
         /* Small marks in the corner say what else a key does: a ring for a long press, two dots for a double tap. */
@@ -431,7 +485,11 @@ void build_keys() {
         lv_obj_add_event_cb(tile,key_released,LV_EVENT_RELEASED,nullptr);
     }
     /* Empty slots stay visible as faint rounded tiles matching the key card style. */
-    for(int slot=0;slot<VisibleKeys;++slot)if(!keys[slot]&&!covered[slot])box(keys_area,(slot%KeyCols)*(KeyW+Gap),(slot/KeyCols)*(KeyH+Gap),KeyW,KeyH,sc(24),Card);
+    for(int slot=0;slot<VisibleKeys;++slot)if(!keys[slot]&&!covered[slot]){
+        const int col=slot%KeyCols,row=slot/KeyCols;
+        const int x=col*width_with_gap/KeyCols,y=row*height_with_gap/3;
+        box(keys_area,x,y,(col+1)*width_with_gap/KeyCols-x-Gap,(row+1)*height_with_gap/3-y-Gap,sc(16),theme.tile);
+    }
     button_version=buttons_now;live_version=live_now;
 }
 /* An image that arrives for a key on show goes into that key alone. A rebuild of the grid for it redrew every key,
@@ -447,6 +505,7 @@ void fill_images() {
         auto& target=images[slot];target.image=image;target.widget=lv_image_create(keys[slot]);
         lv_obj_move_to_index(target.widget,0);  /* under the title and marks, where build_keys puts it */
         lv_obj_set_pos(target.widget,wait.cx-image->width/2,wait.cy-image->height/2);lv_obj_set_clickable(target.widget,false);
+        if(wait.single)lv_image_set_scale(target.widget,180);
         image_frame(target);
     }
 }
@@ -485,7 +544,6 @@ void update_context() {
     snprintf(page,sizeof(page),"%s",!strcmp(context.page,"main")?"Shortcuts":name);
     lv_label_set_text(page_label,page);lv_label_set_text(profile_label,profile);context_version=deck_model_context_version();
     refresh_rail();
-    if(view==ViewKeys)animate_vertical(views[view]);
 }
 
 /* ---- Agents -------------------------------------------------------------------------------------- */
@@ -611,7 +669,7 @@ void draw_fader(int i) {
     const int fill=TrackH*fader.level/100,knob=sc(44);
     lv_obj_set_y(fader_fill[i],TrackH-fill);lv_obj_set_height(fader_fill[i],fill);
     lv_obj_set_hidden(fader_fill[i],fill<4);
-    set_color(fader_fill[i],LV_STYLE_BG_COLOR,fader.muted?Line:fader.color);
+    set_color(fader_fill[i],LV_STYLE_BG_COLOR,fader.muted?Line:KeyThemes[key_theme].accent);
     lv_obj_set_y(fader_knob[i],LV_CLAMP(0,TrackH-fill-knob/2,TrackH-knob));
     char text[12];
     if(fader.muted)snprintf(text,sizeof(text),"Muted");else snprintf(text,sizeof(text),"%d %%",fader.level);
@@ -653,15 +711,15 @@ void build_faders() {
     FaderW=(ContentW-LV_MAX(0,fader_count-1)*FaderGap)/LV_MAX(1,fader_count);
     TrackW=LV_MIN(58,FaderW-16);TrackH=card_h-158;
     for(int i=0;i<fader_count;++i) {
-        auto *card=box(mixer_area,0,0,FaderW,card_h,16,Card);
-        fader_value[i]=label(card,"",0,sc(18),FaderW,fit(&fq_font_dejavu_bold_24),Text);lv_obj_set_style_text_align(fader_value[i],LV_TEXT_ALIGN_CENTER,0);
+        auto *card=clear_box(mixer_area,0,0,FaderW,card_h);
+        fader_value[i]=label(card,"",0,sc(12),FaderW,&deck_satoshi_bold_30,Text);lv_obj_set_style_text_align(fader_value[i],LV_TEXT_ALIGN_CENTER,0);
         const int bar=8,knob=44,name_y=card_h-86,mute_y=card_h-52,disc=40;
         auto *zone=fader_zone[i]=clear_box(card,(FaderW-TrackW)/2,52,TrackW,TrackH);lv_obj_set_clickable(zone,true);
-        box(zone,(TrackW-bar)/2,0,bar,TrackH,bar/2,Bg);
-        fader_fill[i]=box(zone,(TrackW-bar)/2,0,bar,TrackH,bar/2,faders[i].color);
-        fader_knob[i]=box(zone,(TrackW-knob)/2,0,knob,sc(44),sc(12),Text);
+        box(zone,(TrackW-bar)/2,0,bar,TrackH,bar/2,Line);
+        fader_fill[i]=box(zone,(TrackW-bar)/2,0,bar,TrackH,bar/2,KeyThemes[key_theme].accent);
+        fader_knob[i]=box(zone,(TrackW-knob)/2,0,knob,sc(44),sc(5),Text);
         for(auto code:{LV_EVENT_PRESSED,LV_EVENT_PRESSING,LV_EVENT_RELEASED})lv_obj_add_event_cb(zone,fader_touch,code,slot_data(i));
-        auto *name=label(card,faders[i].name,sc(4),name_y,FaderW-2*sc(4),fit(&fq_font_dejavu_20),Soft);lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);
+        auto *name=label(card,faders[i].name,sc(4),name_y,FaderW-2*sc(4),&deck_satoshi_16,Soft);lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);
         auto *mute=fader_mute[i]=lv_button_create(card);flat(mute,Card);
         lv_obj_set_pos(mute,(FaderW-disc)/2,mute_y);lv_obj_set_size(mute,disc,disc);lv_obj_set_style_radius(mute,disc/2,0);
         lv_obj_set_style_border_width(mute,2,0);
@@ -694,28 +752,38 @@ void draw_stat(int i,const deck_stat_t& stat) {
     if(strcmp(lv_label_get_text(stat_name[i]),stat.name))lv_label_set_text(stat_name[i],stat.name);
     if(strcmp(lv_label_get_text(stat_value[i]),stat.value))lv_label_set_text(stat_value[i],stat.value);
     if(strcmp(lv_label_get_text(stat_unit[i]),stat.unit))lv_label_set_text(stat_unit[i],stat.unit);
-    set_color(stat_value[i],LV_STYLE_TEXT_COLOR,stat.color);
-    set_color(stat_unit[i],LV_STYLE_TEXT_COLOR,mix(stat.color,Muted,.45f));
-    const int fill=(lv_obj_get_width(stat_card[i])-2*sc(20))*stat.percent/100;
+    const auto &theme=KeyThemes[key_theme];
+    set_color(stat_value[i],LV_STYLE_TEXT_COLOR,theme.text);
+    set_color(stat_unit[i],LV_STYLE_TEXT_COLOR,Muted);
+    const int fill=(StatW-2*sc(20))*stat.percent/100;
     lv_obj_set_width(stat_fill[i],fill);lv_obj_set_hidden(stat_fill[i],fill<3);
-    set_color(stat_fill[i],LV_STYLE_BG_COLOR,stat.color);
-    set_color(stat_card[i],LV_STYLE_BG_COLOR,stat.warn?WarnBg:Card);
+    set_color(stat_fill[i],LV_STYLE_BG_COLOR,theme.accent);
+    set_color(stat_card[i],LV_STYLE_BG_COLOR,stat.warn?WarnBg:theme.tile);
 }
 void sync_stats() {
     deck_stat_t list[DECK_STATS_MAX]{};
     const int count=deck_model_stats(list,DECK_STATS_MAX);
+    int priority=0;
+    for(const char *name:{"CPU load","RAM","Download","Disk"}){
+        for(int i=priority;i<count;++i)if(!strcmp(list[i].name,name)){
+            const auto stat=list[i];
+            for(int j=i;j>priority;--j)list[j]=list[j-1];
+            list[priority++]=stat;
+            break;
+        }
+    }
     if(count!=stat_count) {
         lv_obj_clean(stats_area);stat_count=count;
         for(int i=0;i<count;++i) {
-            const int width=(i==count-1&&count%4==3)?2*StatW+StatGap:StatW;
+            const int width=StatW;
             const int inset=sc(20),inner=width-2*inset;
             auto *card=stat_card[i]=box(stats_area,0,0,width,StatH,sc(20),Card);
-            stat_name[i]=label(card,"",inset,sc(10),inner,&fq_font_dejavu_16,Muted);
-            auto *row=clear_box(card,inset,sc(34),inner,sc(42));
+            stat_name[i]=label(card,"",inset,sc(10),inner,&deck_satoshi_16,Muted);
+            auto *row=clear_box(card,inset,sc(34),inner,sc(70));
             lv_obj_set_flex_flow(row,LV_FLEX_FLOW_ROW);lv_obj_set_flex_align(row,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_END,LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_column(row,sc(6),0);
-            stat_value[i]=lv_label_create(row);lv_label_set_text(stat_value[i],"");lv_obj_set_style_text_font(stat_value[i],&fq_font_dejavu_bold_24,0);
-            stat_unit[i]=lv_label_create(row);lv_label_set_text(stat_unit[i],"");lv_obj_set_style_text_font(stat_unit[i],&fq_font_dejavu_16,0);
+            stat_value[i]=lv_label_create(row);lv_label_set_text(stat_value[i],"");lv_obj_set_style_text_font(stat_value[i],&deck_mono_40,0);
+            stat_unit[i]=lv_label_create(row);lv_label_set_text(stat_unit[i],"");lv_obj_set_style_text_font(stat_unit[i],&deck_satoshi_16,0);
             lv_obj_set_style_pad_bottom(stat_unit[i],sc(9),0);
             auto *track=box(card,inset,StatH-sc(16),inner,sc(5),3,Bg);
             stat_fill[i]=box(track,0,0,0,sc(6),3,Accent);
@@ -754,15 +822,12 @@ void set_view(int next) {
     const bool changed=view!=next;
     if(next==ViewMixer&&changed)previous_view=view;
     view=next;
-    if(rail_items)lv_obj_set_hidden(lv_obj_get_parent(rail_items),true);
+    if(page_dots)lv_obj_set_hidden(page_dots,view!=ViewKeys);
+    if(rail_items)lv_obj_set_hidden(lv_obj_get_parent(rail_items),!deck_model_locked());
     for(int i=0;i<ViewCount;++i)lv_obj_set_hidden(views[i],i!=view);
     if(view==ViewAgents&&(agents_dirty||agents_version!=deck_model_agents_version()))build_agents();
     refresh_rail();
-    if(vertical_transition)animate_vertical(views[view]);
-    else if(changed){lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,views[view]);
-        lv_anim_set_exec_cb(&a,[](void *obj,int32_t x){lv_obj_set_style_translate_x(static_cast<lv_obj_t*>(obj),x,0);});
-        lv_anim_set_values(&a,next==ViewKeys?-18:18,0);lv_anim_set_duration(&a,200);
-        lv_anim_set_path_cb(&a,lv_anim_path_ease_out);lv_anim_start(&a);}
+    refresh_command_rail();
 }
 /* A short light on a rail button that ran something, so the tap is seen. */
 void flash_rail(int index) {
@@ -834,10 +899,149 @@ void about_tapped(lv_event_t *event) {if(lv_event_get_target(event)==about)close
 void brightness_moved(lv_event_t *event) {
     auto *slider=static_cast<lv_obj_t*>(lv_event_get_target(event));
     /* Every step lights the panel; the level is saved (and the host told) once, when the finger lifts. */
-    deck_model_request_brightness(lv_slider_get_value(slider),lv_event_get_code(event)==LV_EVENT_RELEASED);
+    deck_model_request_brightness(lv_slider_get_value(slider),lv_event_get_code(event)!=LV_EVENT_VALUE_CHANGED);
+}
+lv_obj_t *make_brightness_slider(lv_obj_t *card,int x,int y,int width,int height,uint32_t fill) {
+    auto *slider=lv_slider_create(card);
+    lv_obj_set_pos(slider,x,y);
+    lv_obj_set_size(slider,width,height);
+    lv_slider_set_range(slider,1,100);
+    lv_slider_bind_value(slider,brightness_subject);
+    lv_obj_set_style_bg_color(slider,lv_color_hex(Line),LV_PART_MAIN);
+    lv_obj_set_style_bg_color(slider,lv_color_hex(fill),LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider,lv_color_hex(Text),LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider,sc(6),LV_PART_KNOB);
+    lv_obj_set_ext_click_area(slider,sc(16));
+    for(auto code:{LV_EVENT_VALUE_CHANGED,LV_EVENT_RELEASED,LV_EVENT_PRESS_LOST})
+        lv_obj_add_event_cb(slider,brightness_moved,code,nullptr);
+    return slider;
+}
+lv_obj_t *quick_settings_button(lv_obj_t *card,int x,int y,int width,const char *text) {
+    auto *button=lv_button_create(card);
+    flat(button,RailOn);
+    lv_obj_set_pos(button,x,y);
+    lv_obj_set_size(button,width,sc(44));
+    lv_obj_set_style_radius(button,sc(10),0);
+    auto *caption=label(button,text,0,0,width-sc(12),&deck_satoshi_16,Text);
+    lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);
+    lv_obj_center(caption);
+    return button;
+}
+void close_quick_settings() {
+    if(!quick_settings)return;
+    lv_obj_delete(quick_settings);
+    quick_settings=nullptr;
+    quick_settings_slider=nullptr;
+}
+void apply_quick_settings_theme() {
+    const auto &theme=KeyThemes[key_theme];
+    lv_obj_set_style_bg_color(quick_settings,lv_color_hex(theme.background),0);
+    lv_obj_set_style_bg_color(quick_settings_card,lv_color_hex(theme.tile),0);
+    lv_obj_set_style_border_color(quick_settings_card,lv_color_hex(theme.outline),0);
+    lv_obj_set_style_bg_color(quick_settings_close,lv_color_hex(theme.pressed),0);
+    lv_obj_set_style_text_color(lv_obj_get_child(quick_settings_close,0),lv_color_hex(theme.text),0);
+    for(uint32_t i=0;i<lv_obj_get_child_count(quick_settings_card);++i){
+        auto *child=lv_obj_get_child(quick_settings_card,i);
+        if(lv_obj_check_type(child,&lv_label_class))lv_obj_set_style_text_color(child,lv_color_hex(theme.text),0);
+    }
+    lv_obj_set_style_bg_color(quick_settings_slider,lv_color_hex(theme.outline),LV_PART_MAIN);
+    lv_obj_set_style_bg_color(quick_settings_slider,lv_color_hex(theme.accent),LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(quick_settings_slider,lv_color_hex(theme.text),LV_PART_KNOB);
+    for(int i=0;i<2;++i){
+        auto *button=quick_mode_buttons[i];
+        const bool active=dashboard_focus==(i!=0);
+        lv_obj_set_style_bg_color(button,lv_color_hex(active?theme.accent:theme.pressed),0);
+        lv_obj_set_style_text_color(lv_obj_get_child(button,0),lv_color_hex(active?theme.background:theme.text),0);
+        auto *layout_button=quick_layout_buttons[i];
+        const bool selected=classic_layout==(i==0);
+        lv_obj_set_style_bg_color(layout_button,lv_color_hex(selected?theme.accent:theme.pressed),0);
+        lv_obj_set_style_text_color(lv_obj_get_child(layout_button,0),lv_color_hex(selected?theme.background:theme.text),0);
+    }
+    for(int i=0;i<KeyThemeCount;++i){
+        auto *button=theme_buttons[i];
+        lv_obj_set_style_border_width(button,i==key_theme?2:1,0);
+        lv_obj_set_style_border_color(button,lv_color_hex(i==key_theme?theme.accent:KeyThemes[i].outline),0);
+    }
+}
+void open_quick_settings(lv_event_t *) {
+    if(quick_settings||about||deck_model_locked()||deck_model_dimmed())return;
+    confirm_stop();
+    quick_settings=box(screen,0,0,W,H,0,Bg);
+    lv_obj_set_style_bg_opa(quick_settings,LV_OPA_70,0);
+    lv_obj_set_clickable(quick_settings,true);
+    lv_obj_add_event_cb(quick_settings,[](lv_event_t *event){
+        if(lv_event_get_target(event)==quick_settings)close_quick_settings();
+    },LV_EVENT_CLICKED,nullptr);
+
+    const int width=W, inset=sc(24);
+    auto *card=quick_settings_card=box(quick_settings,0,0,width,sc(424),0,Card);
+    lv_obj_set_clickable(card,true);
+    lv_obj_set_style_border_width(card,1,0);
+    lv_obj_set_style_border_side(card,LV_BORDER_SIDE_BOTTOM,0);
+    lv_obj_set_style_border_color(card,lv_color_hex(Line),0);
+    label(card,"Quick Settings",inset,sc(14),width-sc(90),&deck_satoshi_bold_30,Text);
+    auto *close=quick_settings_close=lv_button_create(card);
+    flat(close,RailOn);
+    lv_obj_set_pos(close,width-sc(60),sc(12));
+    lv_obj_set_size(close,sc(42),sc(42));
+    lv_obj_set_style_radius(close,LV_RADIUS_CIRCLE,0);
+    glyph(close,"lc:e1b2",sc(21),sc(21),sc(22),Text);
+    lv_obj_add_event_cb(close,[](lv_event_t *){close_quick_settings();},LV_EVENT_CLICKED,nullptr);
+
+    glyph(card,"lc:e178",inset+sc(10),sc(82),sc(20),Soft);
+    label(card,"Deck brightness",inset+sc(30),sc(69),width-sc(160),&deck_satoshi_16,Text);
+    lv_subject_set_int(brightness_subject,deck_model_brightness());
+    auto *level=label(card,"",width-inset-sc(80),sc(69),sc(80),&deck_satoshi_16,Text);
+    lv_obj_set_style_text_align(level,LV_TEXT_ALIGN_RIGHT,0);
+    lv_label_bind_text(level,brightness_subject,"%d%%");
+    quick_settings_slider=make_brightness_slider(card,inset,sc(116),width-2*inset,sc(22),0xBBC3FF);
+    label(card,"UI Themes",inset,sc(154),width-2*inset,&deck_satoshi_16,Text);
+    const int gap=sc(8), layout_width=(width-2*inset-gap)/2;
+    for(int i=0;i<2;++i){
+        auto *button=quick_layout_buttons[i]=quick_settings_button(card,inset+i*(layout_width+gap),sc(185),layout_width,i?"Vertical":"Classic");
+        lv_obj_add_event_cb(button,[](lv_event_t *event){
+            const bool classic=slot_of(event)==0;
+            if(classic==classic_layout)return;
+            close_quick_settings();
+            select_dashboard_layout(classic);
+        },LV_EVENT_CLICKED,slot_data(i));
+    }
+    label(card,"Dashboard mode",inset,sc(249),width-2*inset,&deck_satoshi_16,Text);
+    const int mode_width=(width-2*inset-gap)/2;
+    for(int i=0;i<2;++i){
+        auto *button=quick_mode_buttons[i]=quick_settings_button(card,inset+i*(mode_width+gap),sc(280),mode_width,i?"Focus":"Everyday");
+        lv_obj_add_event_cb(button,[](lv_event_t *event){
+            const bool focus=lv_event_get_user_data(event)!=nullptr;
+            close_quick_settings();
+            set_view(ViewDashboard);
+            deck_model_queue_line("{\"type\":\"view\",\"v\":4}");
+            dashboard_set_focus(focus);
+        },LV_EVENT_CLICKED,i?card:nullptr);
+    }
+    label(card,"Device theme",inset,sc(334),width-2*inset,&deck_satoshi_16,Text);
+    const int theme_width=(width-2*inset-(KeyThemeCount-1)*gap)/KeyThemeCount;
+    for(int i=0;i<KeyThemeCount;++i){
+        const auto &theme=KeyThemes[i];
+        auto *button=theme_buttons[i]=quick_settings_button(card,inset+i*(theme_width+gap),sc(365),theme_width,theme.name);
+        lv_obj_set_style_bg_color(button,lv_color_hex(theme.tile),0);
+        lv_obj_set_style_text_color(lv_obj_get_child(button,0),lv_color_hex(theme.text),0);
+        lv_obj_add_event_cb(button,[](lv_event_t *event){
+            const int next=static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(event)));
+            if(next==key_theme)return;
+            key_theme=next;
+            theme_to_save.store(next);
+            build_keys();
+            apply_dashboard_theme();
+            apply_quick_settings_theme();
+        },LV_EVENT_CLICKED,reinterpret_cast<void*>(static_cast<intptr_t>(i)));
+    }
+    apply_quick_settings_theme();
+    animate_navigation(card,[](void *obj,int32_t y){
+        lv_obj_set_style_translate_y(static_cast<lv_obj_t*>(obj),y,0);
+    },-sc(18));
 }
 void open_about(lv_event_t *) {
-    if(about||deck_model_locked())return;
+    if(about||quick_settings||deck_model_locked())return;
     about=lv_obj_create(screen);flat(about,Bg);lv_obj_set_style_bg_opa(about,LV_OPA_70,0);lv_obj_set_pos(about,0,0);lv_obj_set_size(about,W,H);
     lv_obj_add_event_cb(about,about_tapped,LV_EVENT_CLICKED,nullptr);
     const int CardW=sc(460),left=sc(28);
@@ -852,12 +1056,7 @@ void open_about(lv_event_t *) {
     label(card,"Brightness",left,sc(166),CardW-sc(160),fit(&fq_font_dejavu_20),Soft);
     auto *level=label(card,"",CardW-sc(128),sc(166),sc(100),fit(&fq_font_dejavu_20),Text);lv_obj_set_style_text_align(level,LV_TEXT_ALIGN_RIGHT,0);
     lv_label_bind_text(level,brightness_subject,"%d %%");
-    auto *slider=lv_slider_create(card);lv_obj_set_pos(slider,sc(40),sc(224));lv_obj_set_size(slider,CardW-sc(80),sc(20));
-    lv_slider_set_range(slider,1,100);lv_slider_bind_value(slider,brightness_subject);
-    lv_obj_set_style_bg_color(slider,lv_color_hex(Line),LV_PART_MAIN);lv_obj_set_style_bg_color(slider,lv_color_hex(Accent),LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(slider,lv_color_hex(Text),LV_PART_KNOB);lv_obj_set_style_pad_all(slider,sc(10),LV_PART_KNOB);
-    lv_obj_set_ext_click_area(slider,sc(20));  /* a fingertip, not a 20 px bar */
-    for(auto code:{LV_EVENT_VALUE_CHANGED,LV_EVENT_RELEASED})lv_obj_add_event_cb(slider,brightness_moved,code,nullptr);
+    make_brightness_slider(card,sc(40),sc(224),CardW-sc(80),sc(20),Accent);
 }
 
 /* ---- Panel lock: the logo turns into a lock badge; holding it LockHoldMs unlocks and tells the host. ---- */
@@ -866,7 +1065,10 @@ uint32_t lock_pressed_at=0;
 void lock_touched(lv_event_t *) {lock_pressed_at=millis();}
 void update_lock() {
     const int locked=deck_model_locked()?1:0;
-    if(locked&&lv_subject_get_int(lock_subject)!=1)close_about();
+    if(locked&&lv_subject_get_int(lock_subject)!=1){close_about();close_quick_settings();}
+    if(quick_settings_handle)lv_obj_set_hidden(quick_settings_handle,locked);
+    if(command_rail)lv_obj_set_hidden(command_rail,locked||classic_layout);
+    if(rail_items)lv_obj_set_hidden(lv_obj_get_parent(rail_items),!locked);
     lv_subject_set_int(lock_subject,locked);  /* the logo and the lock badge follow */
     const bool holding=locked&&lv_obj_has_state(lock_badge,LV_STATE_PRESSED);
     const uint32_t held=holding?millis()-lock_pressed_at:0;
@@ -891,13 +1093,149 @@ const char *show_weather_icon(lv_obj_t *icon, const char *line) {
     return shown;
 }
 
+namespace vertical_dashboard {
 #include "dashboard.inc"
+}
+namespace classic_dashboard {
+#include "dashboard_classic.inc"
+}
+struct DashboardLayout {
+    lv_obj_t *root=nullptr;
+    lv_obj_t *clock=nullptr;
+    lv_obj_t *controls[12]{};
+};
+DashboardLayout dashboard_layouts[2];
+
+void build_dashboard() {
+    if(classic_layout)classic_dashboard::build_dashboard();
+    else vertical_dashboard::build_dashboard();
+    auto &layout=dashboard_layouts[classic_layout];
+    layout.root=views[ViewDashboard];
+    layout.clock=dashboard_clock_card;
+    memcpy(layout.controls,dashboard_controls,sizeof(dashboard_controls));
+}
+void dashboard_set_focus(bool focus) {
+    if(classic_layout)classic_dashboard::dashboard_set_focus(focus);
+    else vertical_dashboard::dashboard_set_focus(focus);
+}
+void apply_dashboard_theme() {
+    if(classic_layout)classic_dashboard::apply_dashboard_theme();
+    else vertical_dashboard::apply_dashboard_theme();
+}
+void update_dashboard() {
+    if(classic_layout)classic_dashboard::update_dashboard();
+    else vertical_dashboard::update_dashboard();
+}
+
+void position_page_dots(int height) {
+    const int top=classic_layout?0:Top+HeadH;
+    const int bottom=classic_layout?H:H-Top;
+    lv_obj_set_pos(page_dots,classic_layout?W-16:W-25,(top+bottom-height)/2);
+}
+void layout_keys() {
+    const int edge=sc(6),gutter=sc(22);
+    auto *root=views[ViewKeys];
+    lv_obj_set_x(root,classic_layout?0:Rail);
+    lv_obj_set_width(root,classic_layout?W:W-Rail);
+    lv_obj_set_pos(keys_area,classic_layout?edge:sc(10),classic_layout?edge:sc(64));
+    lv_obj_set_size(keys_area,classic_layout?W-gutter-edge:W-Rail-sc(33),classic_layout?H-2*edge:H-sc(74));
+    lv_obj_set_hidden(page_label,classic_layout);
+    lv_obj_set_hidden(keys_back,classic_layout);
+    lv_obj_set_hidden(keys_home,classic_layout);
+    page_motion_targets[ViewKeys]=classic_layout?page_dots:page_label;
+    position_page_dots(LV_MIN(12,page_total.load())*22);
+}
+void select_dashboard_layout(bool classic) {
+    const bool focus=dashboard_focus;
+    lv_obj_set_hidden(views[ViewDashboard],true);
+    classic_layout=classic;
+    for(int i=ViewKeys+1;i<ViewDashboard;++i)lv_obj_set_x(views[i],classic?Rail/2:Rail);
+    layout_keys();
+    build_keys();
+    auto &layout=dashboard_layouts[classic];
+    const int left=classic?0:Rail;
+    if(layout.root){
+        views[ViewDashboard]=layout.root;
+        dashboard_clock_card=layout.clock;
+        memcpy(dashboard_controls,layout.controls,sizeof(dashboard_controls));
+    }else{
+        memset(dashboard_controls,0,sizeof(dashboard_controls));
+        views[ViewDashboard]=clear_box(screen,left,0,W-left,H);
+        build_dashboard();
+        if(offline_screen)lv_obj_move_foreground(offline_screen);
+        if(quick_settings_handle)lv_obj_move_foreground(quick_settings_handle);
+    }
+    page_motion_targets[ViewDashboard]=dashboard_clock_card;
+    set_view(ViewDashboard);
+    dashboard_set_focus(focus);
+    apply_dashboard_theme();
+    if(classic)classic_dashboard::dashboard_poll_at=0;
+    else vertical_dashboard::dashboard_poll_at=0;
+    update_dashboard();
+    deck_model_queue_line("{\"type\":\"view\",\"v\":4}");
+    layout_to_save.store(classic?1:0);
+}
+
+void refresh_command_rail() {
+    if(!command_rail)return;
+    lv_obj_set_hidden(command_rail,deck_model_locked()||classic_layout);
+    const auto &theme=KeyThemes[key_theme];
+    lv_obj_set_style_bg_color(command_rail,lv_color_hex(theme.background),0);
+    const int selected=view==ViewDashboard?(dashboard_focus?1:0):
+        view==ViewKeys?2:view==ViewMixer?3:view==ViewStatus?4:-1;
+    for(int i=0;i<6;++i){
+        lv_obj_set_style_bg_color(command_buttons[i],lv_color_hex(i==selected?theme.pressed:theme.background),0);
+        lv_obj_set_style_border_width(command_buttons[i],i==selected?1:0,0);
+        lv_obj_set_style_border_color(command_buttons[i],lv_color_hex(theme.outline),0);
+    }
+}
+
+void build_command_rail() {
+    command_rail=box(screen,0,0,Rail,H,0,RailBg);
+    glyph(command_rail,"lc:e0a9",Rail/2,27,20,Muted);
+    const char *icons[]={"lc:e1c1","lc:e1e0","lc:e0e9","lc:e162","lc:e038","lc:e29a"};
+    const char *fallback[]={"Home","Focus","Keys","Mix","Stats","Setup"};
+    for(int i=0;i<6;++i){
+        auto *button=command_buttons[i]=lv_button_create(command_rail);
+        flat(button,RailBg);
+        lv_obj_set_pos(button,(Rail-48)/2,i==5?H-72:68+i*64);
+        lv_obj_set_size(button,48,48);
+        lv_obj_set_style_radius(button,12,0);
+        if(!glyph(button,icons[i],24,24,24,Text)){
+            auto *caption=label(button,i==5?LV_SYMBOL_SETTINGS:fallback[i],0,0,48,&fq_font_dejavu_16,Text);
+            lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);
+            lv_obj_center(caption);
+        }
+        lv_obj_add_event_cb(button,[](lv_event_t *event){
+            if(deck_model_locked())return;
+            const int destination=slot_of(event);
+            if(destination==5){open_quick_settings(event);return;}
+            if(destination==2){
+                if(deck_model_host_linked(HostTimeoutMs))
+                    deck_model_queue_line("{\"type\":\"nav\",\"do\":\"shortcuts\"}");
+                return;
+            }
+            if(destination==4&&view!=ViewStatus)previous_view=view;
+            const int next=destination<2?ViewDashboard:destination==3?ViewMixer:ViewStatus;
+            set_view(next);
+            if(next==ViewDashboard)dashboard_set_focus(destination==1);
+            char line[40];
+            snprintf(line,sizeof(line),"{\"type\":\"view\",\"v\":%d}",next);
+            deck_model_queue_line(line);
+        },LV_EVENT_CLICKED,slot_data(i));
+    }
+    refresh_command_rail();
+}
 
 void update_link() {
     const int linked=deck_model_host_linked(HostTimeoutMs)?1:0;
     if(offline_screen){
         lv_obj_set_hidden(offline_screen,linked);
-        if(!linked){lv_obj_move_foreground(offline_screen);
+        if(!linked){
+            if(!quick_settings){
+                lv_obj_move_foreground(offline_screen);
+                if(quick_settings_handle)lv_obj_move_foreground(quick_settings_handle);
+            }
             const char *time=time_service_time_text();
             if(strcmp(lv_label_get_text(offline_clock),time))lv_label_set_text(offline_clock,time);
             offline_home_requested=false;
@@ -946,14 +1284,14 @@ const char *weather_shown="";  /* the icon on the clock now, for the tests */
 char ambient_time[12]="";uint32_t ambient_seen=0;
 void draw_big_clock(const char *text,const char *meridiem) {
     char reading[20];snprintf(reading,sizeof(reading),"%s%s%s",text,*meridiem?" ":"",meridiem);
-    dashboard_text(ambient_clock,reading);
+    vertical_dashboard::dashboard_text(ambient_clock,reading);
 }
 lv_obj_t *boot=nullptr;  /* the boot screen, while it plays */
 void show_ambient(bool on) {
     if(!ambient||on==(deck_model_screen()==DECK_SCREEN_AMBIENT))return;
     confirm_stop();
     deck_model_set_screen(on?DECK_SCREEN_AMBIENT:DECK_SCREEN_DECK);
-    if(on){ambient_time[0]='\0';ambient_seen=0;}
+    if(on){close_quick_settings();ambient_time[0]='\0';ambient_seen=0;}
     if(!boot)lv_screen_load(on?ambient:screen);  /* the boot screen loads the one asked for when it ends */
 }
 void ambient_touched(lv_event_t *) {
@@ -1087,12 +1425,19 @@ bool question_waiting() {
     return false;
 }
 void update(lv_timer_t*) {
-    if(page_dots){const int count=LV_MIN(12,page_total.load());const int selected=LV_MIN(count-1,page_position.load());
-        lv_obj_set_height(page_dots,count*22);lv_obj_set_y(page_dots,Top+HeadH+(H-2*Top-HeadH-count*22)/2);
+    static int drawn_count=-1,drawn_selection=-1;
+    static int animated_view=-1,animated_selection=-1;
+    const int count=LV_MIN(12,page_total.load());
+    const int selected=LV_MIN(count-1,page_position.load());
+    if(page_dots&&(count!=drawn_count||selected!=drawn_selection)){
+        lv_obj_set_height(page_dots,count*22);position_page_dots(count*22);
         for(int i=0;i<12;++i){lv_obj_set_hidden(page_dot_items[i],i>=count);
             const int height=i==selected?17:5;lv_obj_set_height(page_dot_items[i],height);
             lv_obj_set_y(page_dot_items[i],i*22+(22-height)/2);
-            set_color(page_dot_items[i],LV_STYLE_BG_COLOR,i==selected?Text:Dim);}}
+            set_color(page_dot_items[i],LV_STYLE_BG_COLOR,i==selected?Text:Dim);}
+        drawn_count=count;
+        drawn_selection=selected;
+    }
     if(button_version!=deck_model_buttons_version())build_keys();
     else {
         /* Compare the insert generation, not the count: a full cache evicts one image per insert. */
@@ -1109,6 +1454,19 @@ void update(lv_timer_t*) {
     /* Folder navigation sends AD_VIEW keys after the context. Keep the new
      * native dashboard visible for the dedicated Status destination. */
     if(wanted>=0){if(wanted==ViewAgents&&view!=ViewAgents)view_before_question=view;set_view(wanted);}
+    if(auto *target=page_motion_targets[view];target&&animated_view>=0){
+        if(view!=animated_view&&(view==ViewStatus||animated_view==ViewStatus)){
+            animate_navigation(target,[](void *obj,int32_t x){
+                lv_obj_set_style_translate_x(static_cast<lv_obj_t*>(obj),x,0);
+            },view==ViewStatus?24:-24);
+        }else if(view!=animated_view||selected!=animated_selection){
+            animate_navigation(target,[](void *obj,int32_t y){
+                lv_obj_set_style_translate_y(static_cast<lv_obj_t*>(obj),y,0);
+            },selected>=animated_selection?22:-22);
+        }
+    }
+    animated_view=view;
+    animated_selection=selected;
     if(view_before_question>=0&&view!=ViewAgents)view_before_question=-1;  /* you left the agents screen yourself */
     if(view_before_question>=0&&agents_version==deck_model_agents_version()&&!question_waiting()){
         if(view==ViewAgents)set_view(view_before_question);  /* answered or gone: back to the screen you had */
@@ -1141,18 +1499,24 @@ void update(lv_timer_t*) {
 extern "C" void ui_init(void) {
     W=lv_display_get_horizontal_resolution(nullptr);H=lv_display_get_vertical_resolution(nullptr);
     scale=LV_MIN(W/1024.f,H/600.f);small=scale<.9f;
-    Rail=0;Pad=12;Top=12;HeadH=56;RailTop=sc(84);RailPitch=sc(60);ContentW=W-2*Pad-20;
+    Rail=64;Pad=12;Top=12;HeadH=56;RailTop=sc(84);RailPitch=sc(60);ContentW=W-Rail-2*Pad-12;
     FaderGap=sc(18);FaderW=(ContentW-4*FaderGap)/5;TrackW=sc(110);TrackH=H-2*Top-sc(216);
-    StatGap=8;StatW=(ContentW-3*StatGap)/4;StatH=(H-2*Top-HeadH-2*StatGap)/3;
+    StatGap=10;StatW=(ContentW-StatGap)/2;StatH=(H-2*Top-HeadH-StatGap)/2;
     init_styles();
+    lv_style_init(&dashboard_surface_style);
     link_subject=lv_subject_create(LV_SUBJECT_TYPE_INT);lv_subject_set_int(link_subject,-1);
     lock_subject=lv_subject_create(LV_SUBJECT_TYPE_INT);
     brightness_subject=lv_subject_create(LV_SUBJECT_TYPE_INT);
     screen=lv_obj_create(nullptr);flat(screen,Bg);
-    for(int i=0;i<ViewCount;++i)views[i]=clear_box(screen,Rail,0,W-Rail,H);
+    for(int i=0;i<ViewCount;++i)views[i]=clear_box(screen,classic_layout?Rail/2:Rail,0,W-Rail,H);
+    if(classic_layout){
+        lv_obj_set_x(views[ViewDashboard],0);
+        lv_obj_set_width(views[ViewDashboard],W);
+    }
     /* Keys */
     page_label=head(views[ViewKeys],"Main",&profile_label);
-    keys_area=clear_box(views[ViewKeys],Pad,Top+HeadH,ContentW,H-Top-HeadH-Top);
+    page_motion_targets[ViewKeys]=page_label;
+    keys_area=clear_box(views[ViewKeys],sc(10),sc(64),W-Rail-sc(33),H-sc(74));
     /* Swipes end here (keys bubble them up); clickable so a swipe may start between keys too. */
     lv_obj_set_clickable(keys_area,true);lv_obj_set_gesture_bubble(keys_area,false);
 #ifndef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
@@ -1168,6 +1532,7 @@ extern "C" void ui_init(void) {
         lv_indev_add_event_cb(input,[](lv_event_t *){lv_point_t p;lv_indev_get_point(lv_indev_active(),&p);navigation_start_y=p.y;
             navigation_started_on_slider=false;navigation_started_on_dashboard_control=false;auto *object=lv_indev_get_active_obj();
             for(;object;object=lv_obj_get_parent(object)){
+                if(object==quick_settings_slider)navigation_started_on_slider=true;
                 for(int i=0;i<fader_count;++i)if(object==fader_zone[i]||object==fader_mute[i])navigation_started_on_slider=true;
                 for(auto *control:dashboard_controls)if(control&&object==control)navigation_started_on_dashboard_control=true;
             }
@@ -1178,18 +1543,19 @@ extern "C" void ui_init(void) {
     }
 #endif
     /* Agents */
-    head(views[ViewAgents],"Agents",&agents_summary);
+    page_motion_targets[ViewAgents]=head(views[ViewAgents],"Agents",&agents_summary);
     agents_area=clear_box(views[ViewAgents],Pad,Top+HeadH,ContentW,H-Top-HeadH);
     /* Mixer: no heading, the faders take the whole height */
     mixer_area=clear_box(views[ViewMixer],Pad,Top+HeadH,ContentW,H-2*Top-HeadH);
     lv_obj_set_gesture_bubble(views[ViewMixer],false);
     lv_obj_set_flex_flow(mixer_area,LV_FLEX_FLOW_ROW);lv_obj_set_style_pad_column(mixer_area,FaderGap,0);
     /* Status: four cards to a row (4 x StatW and 3 gaps fit ContentW), the rest wrap below */
-    head(views[ViewStatus],"This PC",&stats_summary);
-    lv_obj_set_x(views[ViewStatus],0);lv_obj_set_width(views[ViewStatus],W);
+    page_motion_targets[ViewStatus]=head(views[ViewStatus],"This PC",&stats_summary);
     lv_obj_set_gesture_bubble(views[ViewStatus],false);
     stats_area=clear_box(views[ViewStatus],Pad,Top+HeadH,ContentW,H-2*Top-HeadH);
     lv_obj_set_flex_flow(stats_area,LV_FLEX_FLOW_ROW_WRAP);lv_obj_set_style_pad_column(stats_area,StatGap,0);lv_obj_set_style_pad_row(stats_area,StatGap,0);
+    lv_obj_set_scrollable(stats_area,true);
+    lv_obj_set_scroll_dir(stats_area,LV_DIR_VER);
     /* Rail */
     auto *rail=box(screen,0,0,Rail,H,0,RailBg);
     logo=clear_box(rail,0,sc(8),Rail,sc(68));make_logo(logo,(Rail-sc(46))/2,sc(12));lv_obj_set_clickable(logo,true);
@@ -1208,15 +1574,20 @@ extern "C" void ui_init(void) {
     clock_label=label(rail,"--:--",0,H-sc(44),Rail,fit(&fq_font_dejavu_20),Soft);lv_obj_set_style_text_align(clock_label,LV_TEXT_ALIGN_CENTER,0);
     for(lv_indev_t *indev=lv_indev_get_next(nullptr);indev;indev=lv_indev_get_next(indev))lv_indev_add_event_cb(indev,wake_touch,LV_EVENT_PRESSED,nullptr);
     build_ambient();build_dashboard();
+    page_motion_targets[ViewDashboard]=dashboard_clock_card;
     page_dots=clear_box(screen,W-25,Top+HeadH,18,120);
     for(int i=0;i<12;++i)page_dot_items[i]=box(page_dots,6,i*22+8,5,5,3,Dim);
     for(int index=0;index<ViewCount;++index){
-        auto *home=lv_button_create(views[index]);flat(home,RailBg);lv_obj_set_pos(home,W-56,6);lv_obj_set_size(home,44,44);
+        if(index==ViewDashboard||index==ViewMixer)continue;
+        auto *home=lv_button_create(views[index]);flat(home,RailBg);lv_obj_set_pos(home,W-Rail-56,6);lv_obj_set_size(home,44,44);
         glyph(home,"lc:e0f5",22,22,24,Text);
         lv_obj_add_event_cb(home,[](lv_event_t *){deck_model_queue_line("{\"type\":\"nav\",\"do\":\"home\"}");set_view(ViewDashboard);},LV_EVENT_CLICKED,nullptr);
         {auto *back=lv_button_create(views[index]);flat(back,RailBg);lv_obj_set_pos(back,12,6);lv_obj_set_size(back,44,44);
+            if(index==ViewKeys)keys_back=back;
             auto *caption=label(back,LV_SYMBOL_LEFT,0,0,44,&lv_font_montserrat_24,Text);lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(caption);lv_obj_add_event_cb(back,header_back,LV_EVENT_CLICKED,nullptr);}
+        if(index==ViewKeys)keys_home=home;
     }
+    build_command_rail();
     offline_screen=box(screen,0,0,W,H,0,Bg);lv_obj_set_clickable(offline_screen,true);
     auto *offline_brand=label(offline_screen,"BATDECK",0,H/2-sc(115),W,&fq_font_dejavu_bold_24,Muted);
     lv_obj_set_style_text_align(offline_brand,LV_TEXT_ALIGN_CENTER,0);
@@ -1224,7 +1595,11 @@ extern "C" void ui_init(void) {
     lv_obj_set_style_text_align(offline_clock,LV_TEXT_ALIGN_CENTER,0);
     auto *offline_state=label(offline_screen,"PC disconnected",0,H/2+sc(45),W,&fq_font_dejavu_20,Muted);
     lv_obj_set_style_text_align(offline_state,LV_TEXT_ALIGN_CENTER,0);
-    build_keys();build_rail();update_context();build_agents();sync_faders();sync_stats();set_view(ViewDashboard);
+    quick_settings_handle=clear_box(screen,(W-sc(72))/2,0,sc(72),sc(24));
+    lv_obj_set_clickable(quick_settings_handle,true);
+    box(quick_settings_handle,sc(17),sc(5),sc(38),sc(4),sc(2),Dim);
+    lv_obj_add_event_cb(quick_settings_handle,open_quick_settings,LV_EVENT_CLICKED,nullptr);
+    layout_keys();build_keys();build_rail();update_context();build_agents();sync_faders();sync_stats();set_view(ViewDashboard);
     for(auto *area:{agents_area,mixer_area,stats_area})add_offline_card(area);
     update_link();
     lv_screen_load(screen);update(nullptr);lv_timer_create(update,40,nullptr);
@@ -1240,8 +1615,8 @@ extern "C" int ui_debug_visible_text(char *out,size_t size) {
     const auto context=deck_model_context();
     char profile[2*sizeof(context.profile)],page[2*sizeof(context.page)];
     json_escape(context.profile,profile,sizeof(profile));json_escape(context.page,page,sizeof(page));
-    const int n=snprintf(out,size,"{\"screen\":\"%s\",\"view\":\"%s\",\"buttons\":%d,\"profile\":\"%s\",\"page\":\"%s\",\"canBack\":%s,\"pc\":%s,\"weather\":\"%s\"}",
-                         deck_model_screen()==DECK_SCREEN_AMBIENT?"ambient":"deck",ViewNames[view],deck_model_button_count(),profile,page,context.can_go_back?"true":"false",link_subject&&lv_subject_get_int(link_subject)==1?"true":"false",weather_shown);
+    const int n=snprintf(out,size,"{\"screen\":\"%s\",\"view\":\"%s\",\"mode\":\"%s\",\"layout\":\"%s\",\"buttons\":%d,\"profile\":\"%s\",\"page\":\"%s\",\"canBack\":%s,\"pc\":%s,\"weather\":\"%s\"}",
+                         deck_model_screen()==DECK_SCREEN_AMBIENT?"ambient":"deck",ViewNames[view],dashboard_focus?"focus":"everyday",classic_layout?"classic":"vertical",deck_model_button_count(),profile,page,context.can_go_back?"true":"false",link_subject&&lv_subject_get_int(link_subject)==1?"true":"false",weather_shown);
     return n>0&&n<static_cast<int>(size)?0:-1;
 }
 extern "C" void ui_set_firmware_version(const char *version) {
@@ -1266,3 +1641,10 @@ extern "C" void ui_boot_start(void) {
 /* Shows one of the four screens (keys, agents, mixer, status); used by the tests. */
 extern "C" void ui_show_view(int index) {if(screen)set_view(index);}
 extern "C" void ui_set_page_position(int index,int count) {page_position=index;page_total=count;}
+extern "C" void ui_restore_key_theme(int theme) {
+    if(theme>=0&&theme<KeyThemeCount)key_theme=theme;
+}
+extern "C" int ui_take_key_theme_to_save(void) {return theme_to_save.exchange(-1);}
+
+extern "C" void ui_restore_layout(int classic) {classic_layout=classic==1;}
+extern "C" int ui_take_layout_to_save(void) {return layout_to_save.exchange(-1);}

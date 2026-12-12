@@ -56,6 +56,78 @@ static bool deck_display_lock(uint32_t timeout)
     return bsp_display_lock(timeout);
 #endif
 }
+#ifdef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
+static constexpr size_t CaptureWidth = BSP_LCD_V_RES, CaptureHeight = BSP_LCD_H_RES;
+static constexpr size_t CaptureBytes = CaptureWidth * CaptureHeight * 2;
+/* The renderer accesses the buffer only while holding the display lock. */
+static uint8_t *capture_pixels = nullptr;
+static uint8_t *capture_transfer = nullptr;
+static size_t capture_offset = 0;
+static std::atomic<bool> capture_ready{false};
+extern "C" void batdeck_capture_frame(const uint8_t *pixels, uint16_t width, uint16_t height,
+                                      size_t stride, uint8_t color_bytes)
+{
+    if (!capture_pixels || capture_ready.load() || width != CaptureWidth || height != CaptureHeight ||
+        color_bytes != 2 || stride < CaptureWidth * 2) return;
+    for (size_t row = 0; row < CaptureHeight; ++row)
+        memcpy(capture_pixels + row * CaptureWidth * 2, pixels + row * stride, CaptureWidth * 2);
+    capture_ready.store(true);
+}
+
+static void capture_screen()
+{
+    if (capture_transfer) return;
+    auto *pixels = static_cast<uint8_t *>(heap_caps_malloc(CaptureBytes, MALLOC_CAP_SPIRAM));
+    if (!pixels || !deck_display_lock(pdMS_TO_TICKS(500))) {
+        free(pixels);
+        printf("AD_SCREEN ERROR\n");fflush(stdout);
+        return;
+    }
+    capture_ready.store(false);
+    capture_pixels = pixels;
+    lv_obj_invalidate(lv_screen_active());
+    bsp_display_unlock();
+    for (int i = 0; i < 50 && !capture_ready.load(); ++i) vTaskDelay(pdMS_TO_TICKS(20));
+    while (!deck_display_lock(pdMS_TO_TICKS(500))) vTaskDelay(pdMS_TO_TICKS(10));
+    capture_pixels = nullptr;
+    const bool ready = capture_ready.load();
+    bsp_display_unlock();
+    if (ready) {
+        capture_transfer = pixels;
+        capture_offset = 0;
+        printf("AD_SCREEN BEGIN %u %u\n", static_cast<unsigned>(CaptureWidth), static_cast<unsigned>(CaptureHeight));
+    } else {
+        printf("AD_SCREEN ERROR\n");
+        free(pixels);
+    }
+    fflush(stdout);
+}
+
+/* Yield between batches so pings, host writes, and touch reports keep flowing. */
+static void send_capture_batch()
+{
+    if (!capture_transfer) return;
+    constexpr char hex[] = "0123456789abcdef";
+    char line[1025];
+    for (int chunk = 0; chunk < 8 && capture_offset < CaptureBytes; ++chunk) {
+        const size_t size = std::min<size_t>(512, CaptureBytes - capture_offset);
+        for (size_t i = 0; i < size; ++i) {
+            const uint8_t byte = capture_transfer[capture_offset + i];
+            line[2*i] = hex[byte >> 4];
+            line[2*i+1] = hex[byte & 15];
+        }
+        line[2*size] = '\0';
+        printf("AD_SCREEN %s\n", line);
+        capture_offset += size;
+    }
+    if (capture_offset == CaptureBytes) {
+        printf("AD_SCREEN END\n");
+        free(capture_transfer);
+        capture_transfer = nullptr;
+    }
+    fflush(stdout);
+}
+#endif
 #ifdef CONFIG_TESSERA_BOARD_ID
 static const char *const BOARD_ID = CONFIG_TESSERA_BOARD_ID;  /* see main/Kconfig.projbuild */
 #else
@@ -467,6 +539,9 @@ static void usb_console_task(void *)
         /* Housekeeping once per read, not once per byte: an image upload is hundreds of KB. */
         if (rx_at >= rx_size) {
         if (watched) esp_task_wdt_reset();
+#ifdef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
+        send_capture_batch();
+#endif
         if (!s_app_confirmed && esp_timer_get_time() > 60LL * 1000000) app_confirm();
         /* A touch on the dimmed panel: restore the backlight here and tell the
          * host, which resets its idle timer instead of seeing a key press. */
@@ -482,6 +557,25 @@ static void usb_console_task(void *)
         }
         layout_flush_if_due();
         brightness_flush_if_due();
+        const int layout = ui_take_layout_to_save();
+        if (layout >= 0) {
+            nvs_handle_t handle;
+            if (nvs_open(SETTINGS_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK) {
+                auto result = nvs_set_u8(handle, "ui_layout", static_cast<uint8_t>(layout));
+                if (result == ESP_OK) result = nvs_commit(handle);
+                nvs_close(handle);
+                if (result != ESP_OK) ESP_LOGW(TAG, "Could not save dashboard layout: %s", esp_err_to_name(result));
+            }
+        }
+        const int key_theme = ui_take_key_theme_to_save();
+        if (key_theme >= 0) {
+            nvs_handle_t handle;
+            if (nvs_open(SETTINGS_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK) {
+                const auto result = nvs_set_u8(handle, "key_theme", static_cast<uint8_t>(key_theme));
+                if (result == ESP_OK) nvs_commit(handle);
+                nvs_close(handle);
+            }
+        }
         /* The about sheet's slider: apply at once, save and tell the host when the finger lifts. */
         int wanted_level = 0;
         bool save_level = false;
@@ -549,6 +643,13 @@ static void usb_console_task(void *)
             used=0;overflow=false;
             continue;
         }
+#ifdef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
+        if (!overflow && !strcmp(line, "AD_SCREEN_CAPTURE")) {
+            capture_screen();
+            used=0;overflow=false;
+            continue;
+        }
+#endif
         if (!overflow && line[0] == '{') {
             cJSON *request=cJSON_Parse(line);
             const cJSON *cmd=cJSON_GetObjectItemCaseSensitive(request,"cmd");
@@ -560,6 +661,8 @@ static void usb_console_task(void *)
                 cJSON_AddNumberToObject(reply,"psramFree",heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
                 cJSON_AddBoolToObject(reply,"dashboard",true);
                 cJSON_AddBoolToObject(reply,"dashboardArtwork",true);
+                cJSON_AddBoolToObject(reply,"dashboardModes",true);
+                cJSON_AddBoolToObject(reply,"dashboardAppIcons",true);
                 /* Screen and image cache size; a host that finds none assumes 1024 x 600 and 8 MiB. */
 #ifdef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
                 cJSON_AddNumberToObject(reply,"w",BSP_LCD_V_RES);cJSON_AddNumberToObject(reply,"h",BSP_LCD_H_RES);
@@ -591,6 +694,9 @@ static void usb_console_task(void *)
         if (!overflow && strncmp(line, "AD_RAIL ", 8) == 0) {
             printf("AD_RAIL %s\n", deck_model_rail_from_json(line + 8) ? "OK" : "INVALID");
             fflush(stdout);
+        }
+        if (!overflow && strncmp(line, "AD_PROFILES ", 12) == 0) {
+            deck_model_profiles_from_json(line + 12);
         }
         if (!overflow && strncmp(line,"AD_PAGE_POS ",12)==0){
             int index=0,count=0;if(sscanf(line+12,"%d %d",&index,&count)==2&&count>0&&count<=32&&index>=0&&index<count)ui_set_page_position(index,count);
@@ -807,6 +913,14 @@ extern "C" void app_main(void)
     if (nvs != ESP_OK) ESP_LOGW(TAG, "Settings storage is not available (%s)", esp_err_to_name(nvs));
     if (nvs == ESP_OK) {
         load_brightness();
+        nvs_handle_t settings;
+        if (nvs_open(SETTINGS_NAMESPACE, NVS_READONLY, &settings) == ESP_OK) {
+            uint8_t theme = 0;
+            if (nvs_get_u8(settings, "key_theme", &theme) == ESP_OK) ui_restore_key_theme(theme);
+            uint8_t layout = 0;
+            if (nvs_get_u8(settings, "ui_layout", &layout) == ESP_OK) ui_restore_layout(layout);
+            nvs_close(settings);
+        }
         nvs_handle_t handle;  /* older firmware kept the layout in NVS: free that space, the file replaces it */
         if (nvs_open(SETTINGS_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK) {
             if (nvs_erase_key(handle, "layout") == ESP_OK) nvs_commit(handle);

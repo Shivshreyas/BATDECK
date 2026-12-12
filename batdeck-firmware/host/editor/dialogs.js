@@ -279,32 +279,39 @@ let iconifyRun = 0;  // a newer search stops the older one's workers from adding
 async function iconifySearch() {
   const run = ++iconifyRun;
   const query = $('#iconify-query').value.trim(), box = $('#iconify-results');
+  if(query.length<2){box.replaceChildren(text('p','Enter at least two characters.','hint'));return;}
   $('#iconify-note').hidden = false;
   box.hidden = false;
   box.replaceChildren(text('p', 'Searching …', 'hint'));
   let icons;
-  try { ({icons} = await api('command/iconify-search', {query})); }
+  try { ({icons} = await api('command/iconify-search', {query, collection: $('#iconify-set').value})); }
   catch (error) { if (run === iconifyRun) box.replaceChildren(text('p', error.message, 'hint')); throw error; }  // the toast fades; the box must not stay on Searching
   if (run !== iconifyRun) return;
   box.replaceChildren();
   if (!icons.length) { box.append(text('p', 'Nothing found online.', 'hint')); return; }
   const queue = [...icons];
+  const color=(appearance()?.color||'#FFFFFF').toUpperCase();
   const load = async () => {
     while (queue.length && run === iconifyRun) {
-      const id = queue.shift(), item = button('', () => useOnlineIcon(id).catch(showError), 'icon-choice online', id);
+      const id = queue.shift(), [set,name] = id.split(':');
+      const item = button(name.replaceAll('-',' '), () => useOnlineIcon(id).catch(showError), 'icon-choice online', id);
+      item.disabled=true;
       box.append(item);
       try {
-        const {svg} = await api('command/iconify-svg', {id, color: '#FFFFFF'});
+        const {svg} = await api('command/iconify-svg', {id, color});
         if (run !== iconifyRun) return;
-        item.replaceChildren(element('img', {src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, alt: id, width: '36', height: '36'}));
-      } catch { item.textContent = '?'; }
+        item.replaceChildren(element('img', {src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, alt: '', width: '40', height: '40'}),text('span',name.replaceAll('-',' ')),text('small',set));
+        item.disabled=false;
+      } catch { item.remove(); }
     }
   };
   await Promise.all([load(), load(), load(), load()]);
+  if(run===iconifyRun&&!box.children.length)box.append(text('p','Could not load the matching icons. Try again.','hint'));
 }
 async function useOnlineIcon(id) {
   // A rail shortcut takes only library icons (lc:…): the panel draws them from its font, and the host refuses an image there.
   if (iconPick) return toast('A rail shortcut can only use an icon from the library above.');
+  const run=iconifyRun, slot=selected;
   const {svg} = await api('command/iconify-svg', {id, color: (appearance()?.color || '#FFFFFF').toUpperCase()});
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -313,7 +320,8 @@ async function useOnlineIcon(id) {
   canvas.width = canvas.height = 144;
   canvas.getContext('2d').drawImage(image, 0, 0, 144, 144);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-  await uploadImage(new File([blob], `${id.replace(':', '-')}.png`, {type: 'image/png'}));
+  if(run!==iconifyRun||!$('#icon-dialog').open)return;
+  await uploadImage(new File([blob], `${id.replace(':', '-')}.png`, {type: 'image/png'}),slot);
   $('#icon-dialog').close();
 }
 /* Theme: the default look of every key (a key's own colors still win). */
@@ -548,8 +556,10 @@ $('#backups-open').onclick = () => openBackups().catch(showError);
 $('#backup-close').onclick = () => $('#backup-dialog').close();
 $('#display-open').onclick = displaySettings;
 $('#test-close').onclick = () => $('#test-dialog').close();
-$('#iconify-search').onclick = () => iconifySearch().catch(showError);
-$('#iconify-query').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); iconifySearch().catch(showError); } });
+$('#icon-source-online').onclick=()=>showIconSource(true).catch(showError);
+$('#icon-source-local').onclick=()=>showIconSource(false).catch(showError);
+$('#icon-online-form').onsubmit=event=>{event.preventDefault();iconifySearch().catch(showError);};
+$('#iconify-set').onchange=()=>{if($('#iconify-query').value.trim().length>=2)iconifySearch().catch(showError);};
 
 
 /* The agents and readings the panel's agents and status screens can show (chosen on those screens in the rail). */
@@ -875,6 +885,57 @@ const defaultDashboardWidgets = () => Object.keys(dashboardNames).map(id => ({id
 let dashboardWidgets = defaultDashboardWidgets();
 let dashboardDraft = null;
 let dashboardSaving = false;
+const deviceDashboard = {apps:[],choices:[],outputs:null};
+let deviceSettingsError = '';
+
+async function loadDeviceDashboard() {
+  const [settings, audio] = await Promise.allSettled([
+    api('command/device-dashboard',{}), api('command/device-audio-output',{}),
+  ]);
+  if (settings.status === 'fulfilled') Object.assign(deviceDashboard, settings.value);
+  if (audio.status === 'fulfilled') deviceDashboard.outputs = audio.value;
+  if (editorView === 'dashboard' && !dashboardDraft) renderScreen();
+}
+
+function deviceDashboardSettings() {
+  const buttons = element('div',{class:'batdeck-widget-actions'},
+    button('Preview Everyday',() => openModePreview('dashboard'),'outline'),
+    button('Preview Focus',() => openModePreview('focus'),'outline'));
+  const apps = element('div',{class:'batdeck-device-shortcuts'},...deviceDashboard.apps.map((app,index)=>{
+    const name=typeof app==='string'?app:app.name;
+    const icon=typeof app==='object'&&app.icon?.startsWith('im:')
+      ? element('img',{src:'/api/image/'+app.icon,alt:'',class:'device-shortcut-icon'}) : null;
+    const choose=button('Choose app',()=>openProgramPicker(async target=>{
+      try {
+        const result=await api('command/device-dashboard',{slot:index,target});
+        deviceDashboard.apps=result.apps;
+        deviceSettingsError='';
+        $('#program-dialog').close();
+        if(editorView==='dashboard')renderScreen();
+      } catch(error) {showError(error);}
+    }),'outline');
+    choose.setAttribute('aria-label','Choose app for shortcut '+(index+1));
+    return element('div',{class:'batdeck-device-shortcut'},element('div',{},icon,text('strong',name)),choose);
+  }));
+  const audio = deviceDashboard.outputs;
+  const output = audio?.devices?.length ? element('label',{},text('span','Output device'),element('select',{onchange:async event=>{
+    try {
+      deviceDashboard.outputs=await api('command/device-audio-output',{id:event.target.value});
+      deviceSettingsError='';
+    } catch(error) {deviceSettingsError=error.message;}
+    renderScreen();
+  }},...audio.devices.map(device=>element('option',{value:device.id,selected:audio.current===device.id},device.name)))) : null;
+  return element('section',{class:'batdeck-widget-settings batdeck-device-settings'},
+    text('h3','On the deck'),buttons,...(output?[output]:[]),
+    ...(deviceDashboard.apps.length?[apps]:[]),
+    ...(deviceSettingsError?[text('p',deviceSettingsError,'error')]:[]));
+}
+
+function openModePreview(mode) {
+  $('#preview-view').value=mode;
+  $('#firmware-preview-open').click();
+}
+
 
 async function restoreDashboardWidgets() {
   try {
@@ -965,7 +1026,7 @@ function renderScreen() {
           element('fieldset',{disabled:dashboardSaving},options,
             element('div',{class:'batdeck-widget-actions'},reset,cancel,save)))));
     } else {
-      body.push(preview);
+      body.push(preview,deviceDashboardSettings());
     }
   } else if (editorView === 'agents') {
     const lanes = PANEL_AGENTS.map(([id, name]) => {

@@ -26,12 +26,22 @@ def _fetch(url: str, limit: int, opener=urllib.request.urlopen) -> bytes:
         return reply.read(limit + 1)
 
 
-def search(query: str, opener=urllib.request.urlopen) -> list[str]:
+def search(query: str, opener=urllib.request.urlopen, *, collection: str = 'all') -> list[str]:
     """Icon ids like 'mdi:home' matching `query`."""
     query = query.strip()
     if not 2 <= len(query) <= 40:
         raise ValueError('Type at least two letters to search')
-    url = f'{API}/search?' + urllib.parse.urlencode({'query': query, 'limit': MAX_ICONS})
+    prefixes = {
+        'color': 'flat-color-icons,fluent-color,noto,twemoji,logos,skill-icons',
+        'material': 'material-symbols,mdi,ic',
+        'all': '',
+    }
+    if collection not in prefixes:
+        raise ValueError('Choose Color, Material or All sets')
+    params = {'query': query, 'limit': MAX_ICONS}
+    if prefixes[collection]:
+        params['prefixes'] = prefixes[collection]
+    url = f'{API}/search?' + urllib.parse.urlencode(params)
     raw = _fetch(url, 256 * 1024, opener)
     try:
         data = json.loads(raw)

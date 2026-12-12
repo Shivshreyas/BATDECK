@@ -40,11 +40,24 @@ class DashboardTests(HostCase):
 
     def test_cycle_wraps_mixer_to_dashboard_then_shortcuts(self):
         daemon = self.dashboard()
+        pages = daemon.config['profiles'][daemon.profile]['pages']
+        pages['audio'] = pages.pop('audio')
         daemon.panel_view = 2
         daemon.cycle_panel_page(1)
         self.assertEqual(daemon.panel_view, 4)
         daemon.panel.send_line.assert_any_call('AD_VIEW dashboard')
         daemon.cycle_panel_page(1)
+        self.assertEqual((daemon.page, daemon.panel_view), ('main', 0))
+
+    def test_audio_follows_its_reordered_tab(self):
+        daemon = self.dashboard()
+        pages = daemon.config['profiles'][daemon.profile]['pages']
+        daemon.config['profiles'][daemon.profile]['pages'] = {name: pages[name] for name in ('main', 'audio', 'system')}
+        daemon.panel_view = 0
+        daemon.cycle_panel_page(1)
+        self.assertEqual(daemon.panel_view, 2)
+        daemon.panel.send_line.assert_any_call('AD_PAGE_POS 2 4')
+        daemon.cycle_panel_page(-1)
         self.assertEqual((daemon.page, daemon.panel_view), ('main', 0))
 
     def test_dashboard_is_not_replaced_by_foreground_app_switches(self):

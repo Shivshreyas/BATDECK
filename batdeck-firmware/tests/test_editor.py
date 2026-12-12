@@ -391,7 +391,7 @@ class MarkupTests(unittest.TestCase):
         editor = Path(__file__).resolve().parents[1] / 'host/editor'
         self.assertIn('Math.max(1,', (editor / 'core.js').read_text(encoding='utf-8'), 'the zoom never goes below 1')
         css = (editor / 'cockpit.css').read_text(encoding='utf-8')
-        self.assertIn('@media(min-width:1280px)', css, 'the key settings sit beside the deck from 1280 px')
+        self.assertIn('@media(min-width:901px)', css, 'the key settings sit beside the deck from 901 px')
         self.assertIn('--dim:#8FA0A8', css)
         self.assertIn('@media(prefers-contrast:more)', css)
         for sheet in ('style.css', 'streamdeck.css'):

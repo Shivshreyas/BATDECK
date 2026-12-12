@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 from ambient import Weather
 import calendar_feed
+import dashboard_settings
+from screen_capture import ScreenCapture
 from config_store import migrate
 from plugins import EventLog, PluginManager
 from live_state import LiveState
@@ -140,6 +142,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
     def __init__(self, args, panel_factory=PanelSerial):
         self.args = args
         self.config = self.load_profiles(args.profiles)
+        self.panel_profile_choices = (0, ())
         self.profile = self.config.get('default_profile', next(iter(self.config['profiles'])))
         self.page = next(iter(self.config['profiles'][self.profile]['pages']))
         self.auto_profile = None
@@ -182,6 +185,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         self.ambient_sent = ''
         self.panel_factory = panel_factory
         self.panel = None
+        self.screen_capture = None
         self.connection_failed = threading.Event()
         self.folder_stack = []
         self.button_states = {}
@@ -424,19 +428,16 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         payload = json.dumps(buttons, sort_keys=True)
         if force or payload != self.last_push:
             if hasattr(self.panel, 'push_assets'):
-                self.panel.push_assets(buttons, self.assets)
+                try:
+                    self.panel.push_assets(buttons, self.assets)
+                except (ValueError, TimeoutError) as exc:
+                    self.log(f'Shortcut icons unavailable; sending controls anyway: {exc}')
             if not self.dimmed:
                 self.panel.send_line('AD_DISPLAY_WAKE')
             self.panel.push_buttons(buttons)
             self.panel.send_line('AD_CONTEXT ' + json.dumps({'profile': self.profile, 'page': self.page,
                                                              'canBack': bool(self.folder_stack)}))
-            navigation_pages = [p for p in self.config['profiles'][self.profile]['pages'] if p not in ('status', 'audio')]
-            if self.page in navigation_pages:
-                offset = int(bool(self.device_info.get('dashboard')))
-                if self.panel_view == 4 and offset:
-                    self.panel.send_line(f'AD_PAGE_POS 0 {len(navigation_pages) + 2}')
-                else:
-                    self.panel.send_line(f'AD_PAGE_POS {navigation_pages.index(self.page) + offset} {len(navigation_pages) + 1 + offset}')
+            self.send_panel_page_position()
             self.last_push = payload
             path = (self.profile, self.page)
             labels = {b['id']: b['label'] for b in buttons}
@@ -607,8 +608,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             if self.device_info.get('dashboard'):
                 self.panel_view = 4
                 self.panel.send_line('AD_VIEW dashboard')
-                count = len([p for p in self.config['profiles'][self.profile]['pages'] if p not in ('status', 'audio')]) + 2
-                self.panel.send_line(f'AD_PAGE_POS 0 {count}')
+                self.send_panel_page_position()
         elif kind == 'profile':
             self.switch_profile(action['profile'], page=action.get('page'))
             if action.get('page') in self.config['profiles'][self.profile]['pages'] and self.page != action['page']:
@@ -689,7 +689,8 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         # panel report a lost PC.
         try:
             while not self.stop.is_set() and panel is self.panel and not self.connection_failed.is_set():
-                self.heartbeat(panel, time.monotonic())
+                if self.screen_capture is None:
+                    self.heartbeat(panel, time.monotonic())
                 self.stop.wait(1)
         except (OSError, ValueError, AttributeError, TypeError) as exc:
             if panel is self.panel and not self.stop.is_set():  # without a heartbeat the panel shows a lost PC
@@ -751,6 +752,15 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         try:
             while not self.stop.is_set() and panel is self.panel:
                 for line in panel.read_lines():
+                    if line.startswith('AD_SCREEN '):
+                        capture = self.screen_capture
+                        if capture:
+                            if line.startswith('AD_SCREEN BEGIN '):
+                                self.log('Deck screen capture started')
+                            if capture.receive(line, Path(__file__).parent):
+                                self.screen_capture = None
+                                self.log('Deck screen capture transfer ended')
+                        continue
                     if line.startswith('AD_CFG_END '):
                         panel.cfg_reply = line
                         panel.cfg_done.set()
@@ -793,12 +803,21 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                             keys = {'screenshot': 'win+shift+s', 'desktop': 'win+d', 'lock': 'win+l'}
                             self.last_activity = time.monotonic()
                             self.enqueue(('actions', [{'type': 'hotkey', 'keys': keys[message['do']]}]))
+                        elif message.get('type') == 'dashboard-app' and type(message.get('slot')) is int:
+                            self.enqueue(('dashboard-app', message['slot']))
+                        elif message.get('type') == 'dashboard-output' and type(message.get('index')) is int:
+                            self.enqueue(('dashboard-output', message['index'], message.get('revision')))
                         elif message.get('type') == 'dashboard-media' and message.get('do') in ('playpause', 'medianext', 'mediaprev'):
                             self.last_activity = time.monotonic()
                             self.enqueue(('actions', [{'type': 'hotkey', 'keys': message['do']}]))
                         elif message.get('type') == 'nav' and message.get('do') == 'shortcuts':
                             self.last_activity = time.monotonic()
                             self.enqueue(('dashboard-shortcuts',))
+                        elif message.get('type') in ('profile-list', 'profile-pick'):
+                            request, index = message.get('request'), message.get('index')
+                            if type(request) is int and 0 < request <= 2147483647 and type(index) is int and index >= 0:
+                                self.last_activity = time.monotonic()
+                                self.enqueue((message['type'], request, index))
                         elif message.get('type') == 'nav' and message.get('do') in ('home', 'back', 'next', 'prev'):
                             self.last_activity = time.monotonic()
                             if message['do'] in ('next', 'prev'):
@@ -852,6 +871,22 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                 del self.pending_single[identity]
                 if identity[:2] == (self.profile, self.page):
                     self.start_press(identity[2])
+        elif kind == 'profile-list':
+            _, request, page = job
+            names = tuple(self.config['profiles'])
+            pages = (len(names) + 2) // 3
+            if self.panel and page < pages:
+                self.panel_profile_choices = (request, names)
+                self.panel.send_line('AD_PROFILES ' + json.dumps({
+                    'request': request, 'page': page, 'pages': pages,
+                    'active': names.index(self.profile) if self.profile in names else -1,
+                    'names': [name[:24] for name in names[page * 3:page * 3 + 3]],
+                }, ensure_ascii=False))
+        elif kind == 'profile-pick':
+            _, request, index = job
+            current_request, names = self.panel_profile_choices
+            if request == current_request and index < len(names) and names[index] in self.config['profiles']:
+                self.switch_profile(names[index])
         elif kind == 'profile':  # picked through the API or a command file: the focus rules wait, as for the panel
             self.switch_profile(job[1])
         elif kind == 'focus-profile':
@@ -908,12 +943,31 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                     self.cockpit_at = 0.0
                 else:
                     self.push_page(force=True)
+        elif kind == 'dashboard-app':
+            apps = dashboard_settings.shortcuts(self.args.profiles)
+            if 0 <= job[1] < len(apps):
+                selected = apps[job[1]]
+                if isinstance(selected, dict):
+                    open_target(selected['target'])
+                    return
+                name = dashboard_settings.APPS[selected]
+                label = selected
+                programs = load('shell').scan_programs()
+                target = dashboard_settings.installed_target(programs, label) or name
+                open_target(target)
+        elif kind == 'dashboard-output':
+            ids, outputs = getattr(self, 'dashboard_outputs', ([], {}))
+            revision = outputs.get('output_revision')
+            if revision and job[2] == revision and 0 <= job[1] < len(ids):
+                load('audio').set_output_device(ids[job[1]])
+                self.pc.refresh_audio()
+                self.dashboard_outputs_at = 0
+                self.cockpit_at = 0
         elif kind == 'dashboard-shortcuts':
             self.go_home()
             self.panel_view = 0
             self.panel.send_line('AD_VIEW keys')
-            count = len([p for p in self.config['profiles'][self.profile]['pages'] if p not in ('status', 'audio')]) + 2
-            self.panel.send_line(f'AD_PAGE_POS 1 {count}')
+            self.send_panel_page_position()
         elif kind == 'cycle-page':
             self.cycle_panel_page(job[1])
         elif kind == 'rail':
@@ -960,13 +1014,17 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             except queue.Empty:
                 continue
             try:
-                with self.state_lock:
-                    offline = self.connection_failed.is_set() or self.panel is None
-                    if offline and job[0] in PANEL_JOBS:
-                        self.dropped_jobs += 1
-                        self.log(f'The panel is not connected; dropped {job[0]}')
-                    else:
-                        self.handle_job(job)
+                while not self.stop.is_set():
+                    with self.state_lock:
+                        if self.screen_capture is None:
+                            offline = self.connection_failed.is_set() or self.panel is None
+                            if offline and job[0] in PANEL_JOBS:
+                                self.dropped_jobs += 1
+                                self.log(f'The panel is not connected; dropped {job[0]}')
+                            else:
+                                self.handle_job(job)
+                            break
+                    self.stop.wait(.05)
             except Exception as exc:
                 self.log(f'Action failed: {exc}')
             finally:
@@ -1015,14 +1073,25 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
 
     def take_command(self, path):
         """The command file the editor, the tray and the terminal UI write: show a profile or a page, maybe run a key."""
-        taken = path.with_name('deck-command.taken.local.json')
+        taken = path.with_name(path.name.replace('.local.json','.taken.local.json'))
         try:
             os.replace(path, taken)  # a command written while this one is read gets its own turn
         except OSError:
             return  # held open by a scanner or the writer: tried again next second
         try:
             command = json.loads(taken.read_text(encoding='utf-8'))
-            if command.get('profile') in self.config['profiles']:
+            token = command.get('capture_screen')
+            if isinstance(token,str) and len(token)==24 and all(c in '0123456789abcdef' for c in token):
+                capture = self.screen_capture
+                if not self.panel or capture:
+                    path.with_name(f'deck-screen-{token}.local.error').write_text(
+                        'The deck is disconnected or a capture is already running.', encoding='utf-8')
+                elif abs(time.time()-float(command.get('at',0)))<20:
+                    with self.state_lock:
+                        self.screen_capture = ScreenCapture(token)
+                        self.log('Requesting deck screen capture')
+                        self.panel.send_line('\nAD_SCREEN_CAPTURE')
+            elif command.get('profile') in self.config['profiles']:
                 self.enqueue(('wake',))
                 if command.get('page') not in self.config['profiles'][command['profile']]['pages']:
                     self.enqueue(('profile', command['profile']))
@@ -1115,6 +1184,19 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                     self.fire_trigger({'type': 'startup'})
                     startup_fired = True
                 now = time.monotonic()
+                capture = self.screen_capture
+                if capture:
+                    age = now - capture.started
+                    if age < 55 and self.panel and not self.connection_failed.is_set():
+                        if not capture.size and capture.attempts < 4 and age >= 3 * capture.attempts:
+                            capture.attempts += 1
+                            self.panel.send_line('\nAD_SCREEN_CAPTURE')
+                        self.stop.wait(.05)
+                        continue
+                    self.screen_capture = None
+                    self.log(f'Deck screen capture timed out after {len(capture.pixels)} bytes')
+                    Path(__file__).with_name(f'deck-screen-{capture.token}.local.error').write_text(
+                        'The screen capture timed out. Check the USB connection and try again.', encoding='utf-8')
                 for tick, arguments in ((self.agent_tick, (now,)), (self.stats_tick, (now,)), (self.ambient_tick, (now,)),
                                         (self.plugin_tick, (now,)), (self.cockpit_tick, (now,)), (self.agent_notice_tick, (now,)), (self.live_tick, ()), (self.brightness_tick, ()), (self.focus_tick, ()),
                                         (self.reload_profiles, ())):
@@ -1122,9 +1204,12 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                         tick(*arguments)
                     except Exception as exc:
                         self.log(f'Background task failed: {exc!r}')
-                command_path = Path(__file__).with_name('deck-command.local.json')
-                if command_path.exists():
-                    self.take_command(command_path)
+                for name in ('deck-capture-command.local.json','deck-command.local.json'):
+                    command_path = Path(__file__).with_name(name)
+                    if command_path.exists():
+                        self.take_command(command_path)
+                    if self.screen_capture:
+                        break
                 try:
                     with self.state_lock:
                         self.trigger_tick(time.monotonic())

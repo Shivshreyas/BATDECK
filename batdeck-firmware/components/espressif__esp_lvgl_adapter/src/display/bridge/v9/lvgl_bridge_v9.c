@@ -1001,6 +1001,9 @@ static void display_bridge_v9_flush_direct_rotate(esp_lv_adapter_display_bridge_
                                                   const lv_area_t *area,
                                                   uint8_t *color_map);
 
+extern void batdeck_capture_frame(const uint8_t *pixels, uint16_t width, uint16_t height,
+                                  size_t stride, uint8_t color_bytes) __attribute__((weak));
+
 static void display_bridge_v9_flush_full_rotate(esp_lv_adapter_display_bridge_v9_t *impl,
                                                 lv_display_t *disp,
                                                 const lv_area_t *area,
@@ -2702,6 +2705,8 @@ static void display_bridge_v9_flush_full_rotate(esp_lv_adapter_display_bridge_v9
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Blit failed: %s", esp_err_to_name(ret));
     } else {
+        if (batdeck_capture_frame)
+            batdeck_capture_frame(color_map, logical_w, logical_h, disp->buf_act->header.stride, color_bytes);
         display_bridge_pipeline_mark_buf_busy(&impl->pipeline, impl->disp_fb);
 
         struct display_pipeline_buf *next = display_bridge_pipeline_wait_free_buf(&impl->pipeline);

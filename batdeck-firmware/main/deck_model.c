@@ -17,6 +17,7 @@ static uint32_t s_buttons_version = 1;
 static uint32_t s_live_version = 1;
 static deck_context_t s_context = {"LOCAL", "MAIN", false};
 static uint32_t s_context_version = 1;
+static deck_profiles_t s_profiles;
 
 static deck_event_t s_events[DECK_EVENT_RING];
 static int s_event_next; /* next write slot */
@@ -186,6 +187,51 @@ void deck_model_set_context(const char *profile, const char *page, bool can_go_b
         ++s_context_version;
     }
     model_unlock();
+}
+
+bool deck_model_profiles_from_json(const char *json)
+{
+    cJSON *root = cJSON_Parse(json);
+    if (!root) return false;
+    const cJSON *request = cJSON_GetObjectItemCaseSensitive(root, "request");
+    const cJSON *page = cJSON_GetObjectItemCaseSensitive(root, "page");
+    const cJSON *pages = cJSON_GetObjectItemCaseSensitive(root, "pages");
+    const cJSON *active = cJSON_GetObjectItemCaseSensitive(root, "active");
+    const cJSON *names = cJSON_GetObjectItemCaseSensitive(root, "names");
+    bool valid = cJSON_IsNumber(request) && request->valueint > 0 &&
+                 cJSON_IsNumber(page) && cJSON_IsNumber(pages) &&
+                 page->valueint >= 0 && page->valueint < pages->valueint &&
+                 cJSON_IsNumber(active) && cJSON_IsArray(names) && cJSON_GetArraySize(names) <= 3;
+    if (valid) {
+        deck_profiles_t next = {0};
+        next.request = request->valueint;
+        next.page = page->valueint;
+        next.pages = pages->valueint;
+        next.active = active->valueint;
+        for (int i = 0; i < cJSON_GetArraySize(names); ++i) {
+            const cJSON *name = cJSON_GetArrayItem(names, i);
+            if (!cJSON_IsString(name) || strlen(name->valuestring) >= sizeof(next.names[i])) {
+                valid = false;
+                break;
+            }
+            strcpy(next.names[i], name->valuestring);
+        }
+        if (valid) {
+            model_lock();
+            s_profiles = next;
+            model_unlock();
+        }
+    }
+    cJSON_Delete(root);
+    return valid;
+}
+
+deck_profiles_t deck_model_profiles(void)
+{
+    model_lock();
+    deck_profiles_t result = s_profiles;
+    model_unlock();
+    return result;
 }
 
 deck_context_t deck_model_context(void)
@@ -571,6 +617,30 @@ bool deck_model_dashboard_from_json(const char *json_text)
     deck_dashboard_t next={0};
     copy_text(next.title,sizeof(next.title),title->valuestring);
     copy_text(next.artist,sizeof(next.artist),artist->valuestring);
+    const cJSON *event=cJSON_GetObjectItemCaseSensitive(json,"event");
+    const cJSON *event_time=cJSON_GetObjectItemCaseSensitive(json,"event_time");
+    const cJSON *outputs=cJSON_GetObjectItemCaseSensitive(json,"output_names");
+    const cJSON *revision=cJSON_GetObjectItemCaseSensitive(json,"output_revision");
+    const cJSON *selected=cJSON_GetObjectItemCaseSensitive(json,"output_selected");
+    if(cJSON_IsString(event))copy_text(next.event,sizeof(next.event),event->valuestring);
+    if(cJSON_IsString(event_time))copy_text(next.event_time,sizeof(next.event_time),event_time->valuestring);
+    if(cJSON_IsString(outputs)){
+        copy_text(next.output_names,sizeof(next.output_names),outputs->valuestring);
+        for(char *separator=next.output_names;*separator;++separator)if(*separator=='|')*separator='\n';
+    }
+    if(cJSON_IsString(revision)&&strlen(revision->valuestring)==8&&strspn(revision->valuestring,"0123456789abcdef")==8)
+        copy_text(next.output_revision,sizeof(next.output_revision),revision->valuestring);
+    if(cJSON_IsNumber(selected)&&selected->valueint>=0&&selected->valueint<4)next.output_selected=selected->valueint;
+    const cJSON *apps=cJSON_GetObjectItemCaseSensitive(json,"apps");
+    const cJSON *icons=cJSON_GetObjectItemCaseSensitive(json,"app_icons");
+    for(int i=0;i<3;++i){
+        const cJSON *app=cJSON_GetArrayItem(apps,i);
+        if(cJSON_IsString(app))copy_text(next.apps[i],sizeof(next.apps[i]),app->valuestring);
+        const cJSON *icon=cJSON_GetArrayItem(icons,i);
+        if(cJSON_IsString(icon)&&strlen(icon->valuestring)==15&&strncmp(icon->valuestring,"im:",3)==0
+           &&strspn(icon->valuestring+3,"0123456789abcdef")==12)
+            copy_text(next.app_icons[i],sizeof(next.app_icons[i]),icon->valuestring);
+    }
     const cJSON *weather=cJSON_GetObjectItemCaseSensitive(json,"weather");
     if(cJSON_IsString(weather))copy_text(next.weather,sizeof(next.weather),weather->valuestring);
     const cJSON *gpu_load=cJSON_GetObjectItemCaseSensitive(json,"gpu_load");
