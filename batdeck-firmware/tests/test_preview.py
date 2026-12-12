@@ -179,16 +179,22 @@ class IconifyTests(unittest.TestCase):
                 iconify.search('home', self.answering(broken))
 
     def test_svg_is_fetched_for_one_icon_in_the_chosen_color_and_must_be_plain(self):
-        plain = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="#FF0000"/></svg>'
+        def data(body):
+            return json.dumps({'width': 24, 'height': 16, 'icons': {'home': {'body': body}}})
+        plain = '<path d="M0 0h24v24H0z" fill="currentColor"/>'
         seen = []
-        self.assertEqual(iconify.svg('mdi:home', '#FF0000', self.answering(plain, seen)), plain)
-        self.assertIn('/mdi/home.svg?', seen[0])
-        self.assertIn('color=%23FF0000', seen[0])
-        for hostile in ('<svg><script>alert(1)</script></svg>', '<svg onload="x()"></svg>',
-                        '<svg><image href="http://evil/x.png"/></svg>', '<svg><use xlink:href="#a"/></svg>',
-                        '<html></html>', '<svg>' + 'x' * (iconify.MAX_SVG_BYTES + 10) + '</svg>'):
+        svg = iconify.svg('mdi:home', '#FF0000', self.answering(data(plain), seen))
+        self.assertIn('viewBox="0 0 24 16"', svg)
+        self.assertIn('color="#FF0000"', svg)
+        self.assertIn(plain, svg)
+        self.assertIn('/mdi.json?icons=home', seen[0])
+        for hostile in ('<script>alert(1)</script>', '<g onload="x()"/>',
+                        '<image href="http://evil/x.png"/>', '<use xlink:href="#a"/>',
+                        'x' * (iconify.MAX_SVG_BYTES + 10)):
             with self.assertRaises(ValueError, msg=hostile[:30]):
-                iconify.svg('mdi:home', '#FFFFFF', self.answering(hostile))
+                iconify.svg('mdi:home', '#FFFFFF', self.answering(data(hostile)))
+        with self.assertRaises(ValueError):
+            iconify.svg('mdi:home', '#FFFFFF', self.answering('<html></html>'))
 
     def test_icon_names_and_colors_are_validated_before_any_request(self):
         seen = []

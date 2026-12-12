@@ -333,3 +333,10 @@ winget install Espressif.EIM
 ### Open issue
 
 - The icon picker now opens on Online with Color, Material, and All sets filters and a separate Built-in tab. A direct Iconify search and SVG retrieval succeeded, and the editor and preview tests passed. The user still reports that icons do not work in the reopened companion. The failing in-app step (search, preview, apply, or device sync) remains unconfirmed. Keep this item open for live troubleshooting.
+
+### Companion and firmware follow-up
+
+- Online icon packs now browse and search by collection. The Windows companion bounds online requests and builds previews from Iconify icon data to avoid rate limits on the SVG endpoint. Full color is the default. The exact `key` search was checked through the companion, including all 24 first-page previews.
+- The connection dropdown can run a fresh check and shows the last acknowledged layout sync. An empty slot offers Installed app, Record hotkey, and Macro. The launcher recognizes a missing Python environment configuration and offers recovery guidance for a damaged environment.
+- Shortcut banners distinguish completed actions from app launch requests and show failures. A successful launch request means Windows accepted it. It does not confirm that a window became visible.
+- The firmware removes the swipe and rail entry for the deck's separate Status screen. Older Status requests return to Dashboard. The companion still shows detailed PC readings. This firmware change is pending an on-device flash and gesture check.

@@ -48,7 +48,7 @@ def editor_build_id():
     """Fingerprint every file cached or imported by the long-lived editor."""
     digest = hashlib.sha256()
     files = [Path(__file__), ROOT / 'host/deck_control.py', ROOT / 'host/deck_assets.py',
-             ROOT / 'host/tesserad.py', ROOT / 'host/firmware_preview.py', ROOT / 'host/config_check.py', ROOT / 'host/panel_serial.py',
+             ROOT / 'host/tesserad.py', ROOT / 'host/iconify.py', ROOT / 'host/firmware_preview.py', ROOT / 'host/config_check.py', ROOT / 'host/panel_serial.py',
              ROOT / 'host/input_common.py', ROOT / 'host/desktop.py', ROOT / 'host/default_profile.py', ROOT / 'host/action_packs.json',
              *sorted((ROOT / 'host/platform_windows').glob('*.py')), *sorted((ROOT / 'host/platform_linux').glob('*.py')),
              WEB / 'index.html', WEB / 'style.css', WEB / 'streamdeck.css', WEB / 'cockpit.css', WEB / 'core.js', WEB / 'app.js', WEB / 'dialogs.js', WEB / 'firmware-preview.js']
@@ -742,10 +742,12 @@ class Editor:
             return {'name': config_store.keep_backup(self.path, data.get('name'), data.get('keep') is True)}
         if command == 'dryrun':
             return self.dry_run(data)
-        if command in ('iconify-search', 'iconify-svg'):
+        if command in ('iconify-search', 'iconify-svg', 'iconify-browse'):
             try:
+                if command == 'iconify-browse':
+                    return {'icons': iconify.browse(str(data.get('pack', '')))}
                 if command == 'iconify-search':
-                    return {'icons': iconify.search(str(data.get('query', '')), collection=str(data.get('collection', 'all')))}
+                    return {'icons': iconify.search(str(data.get('query', '')), collection=str(data.get('collection', 'all')), pack=str(data.get('pack', '')))}
                 return {'svg': iconify.svg(str(data.get('id', '')), str(data.get('color', '#FFFFFF')))}
             except OSError as exc:
                 raise ValueError('The icon service could not be reached. Check your internet connection.') from exc

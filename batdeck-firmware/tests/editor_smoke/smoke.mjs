@@ -53,6 +53,8 @@ try {
   await page.locator('#panel-status-open').click();
   await page.locator('#panel-status').waitFor({state: 'visible'});
   check(await page.locator('#panel-status-open').getAttribute('aria-expanded') === 'true', 'top bar opens connection details');
+  await page.getByRole('button', {name: 'Check connection', exact: true}).click();
+  await page.waitForFunction(() => { const result = document.querySelector('#panel-status-check-result').textContent; return result && !result.startsWith('Checking'); });
   await page.keyboard.press('Escape');
   await page.locator('#panel-status').waitFor({state: 'hidden'});
   await page.getByRole('button', {name: 'Home', exact: true}).click();

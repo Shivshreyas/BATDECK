@@ -7,6 +7,11 @@ rem   --diagnostics  write a support bundle without button contents
 setlocal
 set PYTHONUTF8=1
 cd /d "%~dp0"
+if exist "host\.venv\Scripts\python.exe" if not exist "host\.venv\pyvenv.cfg" (
+  echo BATDECK found a missing Python environment file. Repairing the local environment ...
+  call :create_environment
+  if errorlevel 1 goto failed
+)
 if not exist "host\.venv\Scripts\python.exe" (
   echo Setting up Tessera. The first start takes about a minute.
   echo 1/3 Finding Python ...
@@ -85,6 +90,8 @@ if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set PYTHON="%LOCA
 if not defined PYTHON echo Python 3.11 or newer could not be installed. Install it from https://www.python.org/downloads/ (tick "Add python.exe to PATH") and start Tessera again.
 exit /b 0
 :failed
-echo Tessera could not start. See the error above.
+echo BATDECK could not start. See the error above.
+echo If a cleanup tool removed files, close BATDECK, rename host\.venv to .venv-damaged, and run Tessera.cmd again.
+echo Your deck profiles are stored separately in host\profiles.json.
 pause
 exit /b 1

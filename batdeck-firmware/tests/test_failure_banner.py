@@ -66,7 +66,7 @@ class PluginKeyTests(unittest.TestCase):
         self.assertTrue(daemon.dispatch_press(1))
         daemon.panel.feedback.assert_called_once_with(1, True)
         self.assertEqual([(e['command'], e['button']) for e in self.commands(daemon)], [('record', 1)])
-        self.assertEqual(banners(daemon), [])
+        self.assertEqual(banners(daemon), [f'AD_NOTIFY ok 2 Done: {daemon.last_action['label']}'])
 
     def test_a_trigger_sends_the_command_without_a_key(self):
         daemon = self.daemon()
@@ -79,6 +79,17 @@ class FailureBannerTests(unittest.TestCase):
         set_actions(daemon, [{'type': 'set', 'variable': 'x', 'value': '1'}])
         with patch.object(daemon, 'run_action', side_effect=RuntimeError(message)):
             self.assertFalse(daemon.dispatch_press(1))
+
+    def test_launch_notice_distinguishes_dispatch_from_failure(self):
+        daemon = make_daemon()
+        set_actions(daemon, [{'type': 'open', 'target': 'example.exe'}])
+        with patch.object(daemon, 'run_action'):
+            self.assertTrue(daemon.dispatch_press(1))
+        label = daemon.last_action['label']
+        self.assertEqual(banners(daemon)[-1], f'AD_NOTIFY ok 2 Launch requested: {label}')
+        with patch.object(daemon, 'run_action', side_effect=OSError('File not found')):
+            self.assertFalse(daemon.dispatch_press(1))
+        self.assertEqual(banners(daemon)[-1], f'AD_NOTIFY error 6 {label}: could not open. File not found')
 
     def test_a_failed_press_shows_the_same_reason_as_the_editor_on_one_line(self):
         daemon = make_daemon()

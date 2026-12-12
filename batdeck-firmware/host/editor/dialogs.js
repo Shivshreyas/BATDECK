@@ -275,53 +275,109 @@ function openCropper(bitmap) {
 }
 
 /* Online icons (Iconify): searched and fetched by the host only when the user asks. */
-let iconifyRun = 0;  // a newer search stops the older one's workers from adding icons
+let iconifyRun = 0;
+let onlineIcons = [];
+async function iconifyRequest(command,data) {
+  const request=new AbortController();
+  const timer=setTimeout(()=>request.abort(),10000);
+  try{return await api('command/iconify-'+command,data,request.signal);}
+  catch(error){
+    if(request.signal.aborted)throw new Error('Online icons took too long to respond. Try again or switch to Built-in.');
+    throw error;
+  }finally{clearTimeout(timer);}
+}
+function selectOnlinePack(item, browse = true) {
+  for(const choice of $('#icon-packs').querySelectorAll('button'))choice.setAttribute('aria-pressed',String(choice===item));
+  $('#iconify-query').placeholder=item.dataset.pack?'Search this pack':'Search folders, apps, media controls…';
+  $('#iconify-set').disabled=!!item.dataset.pack;
+  $('#iconify-search').textContent=item.dataset.pack?'Browse / Search':'Search';
+  $('#iconify-more').hidden=true;
+  iconifyRun++;
+  onlineIcons=[];
+  $('#iconify-status').hidden=true;
+  if(browse&&(item.dataset.pack||$('#iconify-query').value.trim()))iconifySearch().catch(showError);
+  else $('#iconify-results').replaceChildren(text('p','Choose a pack to browse, or search across all sets.','hint'));
+}
 async function iconifySearch() {
-  const run = ++iconifyRun;
-  const query = $('#iconify-query').value.trim(), box = $('#iconify-results');
-  if(query.length<2){box.replaceChildren(text('p','Enter at least two characters.','hint'));return;}
-  $('#iconify-note').hidden = false;
-  box.hidden = false;
-  box.replaceChildren(text('p', 'Searching …', 'hint'));
-  let icons;
-  try { ({icons} = await api('command/iconify-search', {query, collection: $('#iconify-set').value})); }
-  catch (error) { if (run === iconifyRun) box.replaceChildren(text('p', error.message, 'hint')); throw error; }  // the toast fades; the box must not stay on Searching
-  if (run !== iconifyRun) return;
-  box.replaceChildren();
-  if (!icons.length) { box.append(text('p', 'Nothing found online.', 'hint')); return; }
-  const queue = [...icons];
-  const color=(appearance()?.color||'#FFFFFF').toUpperCase();
-  const load = async () => {
-    while (queue.length && run === iconifyRun) {
-      const id = queue.shift(), [set,name] = id.split(':');
-      const item = button(name.replaceAll('-',' '), () => useOnlineIcon(id).catch(showError), 'icon-choice online', id);
+  const run=++iconifyRun;
+  const query=$('#iconify-query').value.trim(),box=$('#iconify-results');
+  $('#iconify-status').hidden=true;
+  const pack=$('#icon-packs button[aria-pressed=true]').dataset.pack;
+  onlineIcons=[];
+  $('#iconify-more').hidden=true;
+  if((query||!pack)&&query.length<2){box.replaceChildren(text('p','Enter at least two characters.','hint'));return;}
+  box.replaceChildren(text('p',query?'Searching…':'Loading pack…','hint'));
+  try{
+    const collection=$('#iconify-set').value;
+    let result=query
+      ?await iconifyRequest('search',{query,pack,collection})
+      :await iconifyRequest('browse',{pack});
+    if(run!==iconifyRun)return;
+    const related=query.toLowerCase()==='password'?'lock':'';
+    if(!result.icons.length&&related){
+      result=await iconifyRequest('search',{query:related,pack,collection});
+      if(run!==iconifyRun)return;
+      if(result.icons.length){
+        const status=$('#iconify-status');
+        status.textContent='Showing lock icons related to “password”.';
+        status.hidden=false;
+      }
+    }
+    onlineIcons=result.icons;
+    box.replaceChildren();
+    if(!onlineIcons.length){box.append(text('p',pack?'No matching icons in this pack. Try another term or select All sets.':'No matching icons.','hint'));return;}
+    await loadOnlineIcons();
+  }catch(error){
+    if(run===iconifyRun)box.replaceChildren(text('p',error.message,'hint'));
+  }
+}
+async function loadOnlineIcons() {
+  const run=iconifyRun,box=$('#iconify-results'),more=$('#iconify-more');
+  const queue=onlineIcons.splice(0,24);
+  const color='#E9EDF2';  // Only affects monochrome artwork; native pack colors remain intact.
+  more.hidden=true;
+  const load=async()=>{
+    while(queue.length&&run===iconifyRun){
+      const id=queue.shift(),[pack,name]=id.split(':'),caption=name.replaceAll('-',' ');
+      const item=button(caption,()=>{},'icon-choice online',id);
       item.disabled=true;
       box.append(item);
-      try {
-        const {svg} = await api('command/iconify-svg', {id, color});
-        if (run !== iconifyRun) return;
-        item.replaceChildren(element('img', {src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, alt: '', width: '40', height: '40'}),text('span',name.replaceAll('-',' ')),text('small',set));
+      try{
+        const {svg}=await iconifyRequest('svg',{id,color});
+        if(run!==iconifyRun)return;
+        const src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        item.replaceChildren(element('img',{src,alt:'',width:'40',height:'40'}),text('span',caption),text('small',pack));
+        item.onclick=async()=>{
+          const status=$('#iconify-status');
+          status.hidden=true;
+          item.disabled=true;
+          try{await useOnlineIcon(id,src);}
+          catch(error){status.textContent=error.message;status.hidden=false;item.disabled=false;}
+        };
         item.disabled=false;
-      } catch { item.remove(); }
+      }catch{item.remove();}
     }
   };
-  await Promise.all([load(), load(), load(), load()]);
-  if(run===iconifyRun&&!box.children.length)box.append(text('p','Could not load the matching icons. Try again.','hint'));
+  await Promise.all([load(),load(),load(),load()]);
+  if(run!==iconifyRun)return;
+  if(!box.children.length)box.append(text('p','Could not load the matching icons. Try More icons or search again.','hint'));
+  more.hidden=!onlineIcons.length;
 }
-async function useOnlineIcon(id) {
-  // A rail shortcut takes only library icons (lc:…): the panel draws them from its font, and the host refuses an image there.
-  if (iconPick) return toast('A rail shortcut can only use an icon from the library above.');
-  const run=iconifyRun, slot=selected;
-  const {svg} = await api('command/iconify-svg', {id, color: (appearance()?.color || '#FFFFFF').toUpperCase()});
-  const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+async function useOnlineIcon(id,src) {
+  if(iconPick)return;
+  const run=iconifyRun,slot=selected;
+  const image=new Image();
+  image.src=src;
   await image.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 144;
-  canvas.getContext('2d').drawImage(image, 0, 0, 144, 144);
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=144;
+  const scale=144/Math.max(image.naturalWidth,image.naturalHeight);
+  const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+  canvas.getContext('2d').drawImage(image,(144-width)/2,(144-height)/2,width,height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw new Error('Could not convert the icon to an image.');
   if(run!==iconifyRun||!$('#icon-dialog').open)return;
-  await uploadImage(new File([blob], `${id.replace(':', '-')}.png`, {type: 'image/png'}),slot);
+  await uploadImage(new File([blob],`${id.replace(':','-')}.png`,{type:'image/png'}),slot);
   $('#icon-dialog').close();
 }
 /* Theme: the default look of every key (a key's own colors still win). */
@@ -556,6 +612,8 @@ $('#backups-open').onclick = () => openBackups().catch(showError);
 $('#backup-close').onclick = () => $('#backup-dialog').close();
 $('#display-open').onclick = displaySettings;
 $('#test-close').onclick = () => $('#test-dialog').close();
+for(const item of $('#icon-packs').querySelectorAll('button'))item.onclick=()=>selectOnlinePack(item);
+$('#iconify-more').onclick=()=>loadOnlineIcons().catch(showError);
 $('#icon-source-online').onclick=()=>showIconSource(true).catch(showError);
 $('#icon-source-local').onclick=()=>showIconSource(false).catch(showError);
 $('#icon-online-form').onsubmit=event=>{event.preventDefault();iconifySearch().catch(showError);};
@@ -1067,7 +1125,7 @@ function renderScreen() {
       box.disabled = !box.checked && full;
       return element('label', {class: 'screen-stat' + (box.checked ? '' : ' off')}, text('small', name), text('strong', stats[id] === undefined ? '--' : String(stats[id])), element('span', {class: 'screen-check'}, box, text('span', 'Show')));
     });
-    body = [...head('Status', 'The readings on the panel’s status screen. Untick what you do not need.'), ...(full ? [text('p', `The panel shows ${PANEL_STATS_MAX} readings. Untick one to choose another.`, 'hint')] : []), element('div', {class: 'screen-stats'}, ...cards)];
+    body = [...head('Status', 'Live PC readings. The Show controls apply to firmware with a separate Status screen.'), ...(full ? [text('p', `The panel shows ${PANEL_STATS_MAX} readings. Untick one to choose another.`, 'hint')] : []), element('div', {class: 'screen-stats'}, ...cards)];
   }
   area.replaceChildren(element('div', {class: 'screens-inner'}, ...body));
 }

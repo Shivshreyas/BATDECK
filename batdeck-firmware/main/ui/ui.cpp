@@ -334,10 +334,6 @@ void swipe(lv_event_t *) {
     if(dir==LV_DIR_BOTTOM&&view==ViewDashboard)return;
     if(dir==LV_DIR_RIGHT&&classic_layout&&view==ViewKeys){
         set_view(ViewDashboard);deck_model_queue_line("{\"type\":\"nav\",\"do\":\"home\"}");
-    }else if(dir==LV_DIR_RIGHT&&view==ViewStatus){
-        header_back(nullptr);
-    }else if(dir==LV_DIR_LEFT&&view!=ViewStatus){
-        previous_view=view;set_view(ViewStatus);deck_model_queue_line("{\"type\":\"view\",\"v\":3}");
     }else if(dir==LV_DIR_TOP||dir==LV_DIR_BOTTOM){
         deck_model_queue_line(dir==LV_DIR_TOP?"{\"type\":\"nav\",\"do\":\"next\"}":"{\"type\":\"nav\",\"do\":\"prev\"}");
     }
@@ -818,6 +814,11 @@ void refresh_rail() {
 }
 void set_view(int next) {
     if(next<0||next>=ViewCount)return;
+    // Older profiles can still request Status. Use Home on BATDECK.
+    if(next==ViewStatus){
+        next=ViewDashboard;
+        deck_model_queue_line("{\"type\":\"view\",\"v\":4}");
+    }
     confirm_stop();  /* a hold on a confirm key does not outlive the screen it was made on */
     const bool changed=view!=next;
     if(next==ViewMixer&&changed)previous_view=view;
@@ -1197,6 +1198,7 @@ void build_command_rail() {
     const char *fallback[]={"Home","Focus","Keys","Mix","Stats","Setup"};
     for(int i=0;i<6;++i){
         auto *button=command_buttons[i]=lv_button_create(command_rail);
+        if(i==4)lv_obj_set_hidden(button,true);
         flat(button,RailBg);
         lv_obj_set_pos(button,(Rail-48)/2,i==5?H-72:68+i*64);
         lv_obj_set_size(button,48,48);

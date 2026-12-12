@@ -112,10 +112,12 @@ document.getElementById('icon-dialog')?.addEventListener('close',()=>{iconPick=n
 async function showIconSource(online) {
   $('#icon-source-online').setAttribute('aria-pressed',String(online));
   $('#icon-source-local').setAttribute('aria-pressed',String(!online));
-  for(const id of ['icon-online-form','iconify-results','iconify-note'])$('#'+id).hidden=!online;
+  for(const id of ['icon-packs','icon-online-form','iconify-results','iconify-note'])$('#'+id).hidden=!online;
   $('#icon-local').hidden=online;
   if(online){$('#iconify-query').focus();return;}
   iconifyRun++;
+  $('#iconify-more').hidden=true;
+  $('#iconify-status').hidden=true;
   await loadIconPack();
   renderIconResults();
   $('#icon-search').focus();
@@ -125,6 +127,7 @@ async function openIcons() {
   $('#icon-source').hidden=!!iconPick;
   $('#icon-search').value='';
   $('#iconify-query').value='';
+  selectOnlinePack($('#icon-packs button'),false);
   $('#iconify-results').replaceChildren(text('p','Search online to preview icons here.','hint'));
   iconPage=0;
   view.showModal();
@@ -204,8 +207,8 @@ const promptDialog=(title,label,value='',options={})=>askDialog(title,label,{...
    port and survives a reload. */
 let deckSession='';
 try{deckSession=sessionStorage.getItem('deck-session')||'';}catch{}
-async function api(path, data) {
-  const response=await fetch('/api/'+path, {method:data===undefined?'GET':'POST',credentials:'same-origin',
+async function api(path, data, signal) {
+  const response=await fetch('/api/'+path, {method:data===undefined?'GET':'POST',credentials:'same-origin',signal,
     headers:{'Content-Type':'application/json','X-Deck-Request':'1','X-Deck-Session':deckSession},body:data===undefined?undefined:JSON.stringify(data)});
   const result=await response.json();
   if(!response.ok) {const error=new Error(result.error||'The operation failed');error.status=response.status;throw error;}

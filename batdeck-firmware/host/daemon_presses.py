@@ -147,9 +147,9 @@ class PressMixin:
         state_key = self.state_key(button)
         resolved = self.resolved_button(button)
         ok, error = False, ''
+        steps, done = resolved.get(action_list_name(hold, double), []), 0
         try:
             self.log(f'Button {button_id}: {button["label"]}' + (' (hold)' if hold else ' (double)' if double else ''))
-            steps, done = resolved.get(action_list_name(hold, double), []), 0
             for action in steps:
                 if self.stop.is_set():
                     raise RuntimeError('Stopping')
@@ -174,9 +174,15 @@ class PressMixin:
                 self.give_feedback(button_id, ok)
                 # the reason on the panel too, from the outermost key only (it carries a child key's reason), and never
                 # more than the editor's toast shows; without a banner it stays quiet, no Windows notification
-                reason = banner_text(error)
-                if reason and not self.active_press and not self.stop.is_set():
-                    self.panel_notice(reason, 'error', FAILURE_BANNER_SECONDS)
+                if not self.active_press and not self.stop.is_set():
+                    label = button['label']
+                    opens_app = len(steps) == 1 and steps[0]['type'] == 'open'
+                    if error:
+                        reason = f'{label}: could not open. {error}' if opens_app else error
+                        self.panel_notice(banner_text(reason), 'error', FAILURE_BANNER_SECONDS)
+                    elif steps:
+                        result = 'Launch requested' if opens_app else 'Done'
+                        self.panel_notice(banner_text(f'{result}: {label}'), 'ok', 2)
             finally:
                 self.publish_runtime(True, force=True)
         return ok

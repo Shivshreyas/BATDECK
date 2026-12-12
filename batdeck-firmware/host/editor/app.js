@@ -134,8 +134,30 @@ function renderInspector() {
   rovingTabs('#inspector .inspector-tabs');
   if(libraryOpen)return;
   panel.append(element('div',{class:'inspector-title'},element('div',{},text('div',`KEY ${String(selected).padStart(2,'0')}`,'section-label'),b?null:text('h2','An empty slot'))));
-  if(!b){panel.append(element('div',{class:'empty-inspector'},text('strong','What do you want here?'),text('p','Drag an action here from Library, or pick a shortcut below.')));
-    panel.append(button('▦ Choose installed program',openProgramPicker,'add-action'),button('＋ Add hotkey',()=>addAction('hotkey'),'add-action'),button('▱ Open file or program',()=>addAction('open'),'add-action'),button('▶ Play / pause',()=>addAction('preset:3'),'add-action'));if(clipboard)panel.append(button('Paste copied key',pasteButton,'add-action'));return;}
+  if(!b){
+    const slot=selected;
+    const choose=(title,hint,run)=>{
+      const item=button('',run,'shortcut-choice');
+      item.append(text('strong',title),text('small',hint));
+      return item;
+    };
+    panel.append(element('details',{class:'shortcut-starter'},
+      text('summary','Add shortcut'),
+      choose('Installed app','Choose an app by name and use its icon.',()=>{
+        openProgramPicker(async target=>placeProgram(await api('command/program',{target}),slot));
+      }),
+      choose('Record hotkey','Press the keys you want the deck to send.',()=>{
+        addAction('hotkey',slot);
+        $('#inspector .prop-row .record')?.click();
+      }),
+      choose('Macro','Build a sequence of actions.',()=>{
+        inspectorTab='actions';
+        mutate(()=>buttons().push({id:slot,label:'Macro',icon:'ok',color:'#35D07F',actions:[]}));
+        $('#inspector select[aria-label="Add a step to this key"]')?.focus();
+      })));
+    if(clipboard)panel.append(button('Paste copied key',pasteButton,'add-action'));
+    return;
+  }
   const previewLabel=text('span',resolveLabel(b.label)||' ','prop-label');
   const meter=text('small','','label-meter');
   const updateMeter=()=>{const full=expandLabel(appearance()?.label),bytes=new TextEncoder().encode(full).length,variable=/[$][(]/.test(appearance()?.label||'');
@@ -667,6 +689,7 @@ function renderPanelStatus() {
     ...(device.profile ? [['Active page',[device.profile,device.page].filter(Boolean).join(' / ')]] : []),
     ['Firmware',device.firmware?device.firmware+(versionOlder(device.firmware,d.host_version)?' (update available)':''):'Unknown'],
     ['BATDECK app',d.host_version||'Unknown'],
+    ['Last layout sync',device.layout_synced_at?new Date(device.layout_synced_at*1000).toLocaleString():'No sync reported'],
   ];
   $('#panel-status-list').replaceChildren(...rows.flatMap(([name,value])=>[element('dt',{text:name}),element('dd',{text:value})]));
   const hint = state ? state[1]+(state[3]?` (${state[3]})`:'') : device.connected
@@ -678,6 +701,7 @@ function renderPanelStatus() {
 function setPanelStatus(open, restoreFocus = false) {
   if (open) renderPanelStatus();
   $('#panel-status').hidden = !open;
+  $('#panel-status-check-result').textContent='';
   $('#panel-status-open').setAttribute('aria-expanded', String(open));
   if (restoreFocus) $('#panel-status-open').focus();
 }
@@ -690,14 +714,28 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !$('#panel-status').hidden) setPanelStatus(false,true);
 });
 $('#panel-status-firmware').onclick=()=>{setPanelStatus(false,true);openFirmware().catch(showError);};
+$('#panel-status-check').onclick=async()=>{
+  const control=$('#panel-status-check'),result=$('#panel-status-check-result');
+  control.disabled=true;
+  result.textContent='Checking connection…';
+  try{
+    await pollStatus(false,AbortSignal.timeout(5000));
+    const device=dashboard.device||{};
+    result.textContent=editorOffline?'The companion did not respond. Reopen BATDECK and check again.'
+      :!dashboard.running?'The companion host is stopped. Use Start host, then check again.'
+      :device.connected?`The deck is responding${device.port?` on ${device.port}`:''}.`
+      :'The companion is running. Check the deck’s USB data cable and port.';
+    renderPanelStatus();
+  }finally{control.disabled=false;}
+};
 $('#panel-status-log').onclick=()=>{setPanelStatus(false,true);openLog().catch(showError);};
 let polling=false,lastScreenLive='';
-async function pollStatus(timer) {
+async function pollStatus(timer,signal) {
   if(timer===true&&(document.hidden||polling))return;
   polling=true;
   try {
     try {
-      dashboard=await api('status');
+      dashboard=await api('status',undefined,signal);
     } catch {
       $('#connection').textContent='The editor is disconnected';
       $('#led').classList.remove('connected');

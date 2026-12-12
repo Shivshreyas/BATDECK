@@ -47,7 +47,7 @@ from platform_support import load
 from desktop import (bring_to_front, focus_existing_process, foreground_context, is_neutral_window,  # noqa: F401
                      matches_foreground, open_target, send_hotkey, send_mouse, send_text, set_clipboard, window_action)
 from config_check import BETA_STEP, _check_display, in_quiet_hours, validate_config  # noqa: F401
-from daemon_display import DisplayMixin
+from daemon_display import DisplayMixin, banner_text
 from daemon_presses import DOUBLE_PRESS_SECONDS, PressMixin  # noqa: F401
 from daemon_ticks import BackgroundMixin
 from panel_serial import (OFFLINE_LAYOUT_BYTES, SUPPORTED_PROTOCOLS, DeviceRejected,  # noqa: F401
@@ -268,6 +268,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         widgets = {str(item['id']): {key: item[key] for key in ('label', 'sub', 'progress') if key in item}
                    for item in buttons if 'span' in item and 'sub' in item}
         state = {'pid': os.getpid(), 'updated': now, 'connected': bool(connected),
+                 'layout_synced_at': getattr(self, 'layout_synced_at', None),
                  'port': self.port, 'profile': profile, 'page': page, 'gauges': gauges, 'widgets': widgets,
                  'dimmed': self.dimmed,
                  'buttons': len(buttons), 'layout_bytes': layout_bytes(buttons), 'error': str(error)[:180] if error else None,
@@ -435,6 +436,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             if not self.dimmed:
                 self.panel.send_line('AD_DISPLAY_WAKE')
             self.panel.push_buttons(buttons)
+            self.layout_synced_at = time.time()
             self.panel.send_line('AD_CONTEXT ' + json.dumps({'profile': self.profile, 'page': self.page,
                                                              'canBack': bool(self.folder_stack)}))
             self.send_panel_page_position()
@@ -947,14 +949,19 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             apps = dashboard_settings.shortcuts(self.args.profiles)
             if 0 <= job[1] < len(apps):
                 selected = apps[job[1]]
-                if isinstance(selected, dict):
-                    open_target(selected['target'])
-                    return
-                name = dashboard_settings.APPS[selected]
-                label = selected
-                programs = load('shell').scan_programs()
-                target = dashboard_settings.installed_target(programs, label) or name
-                open_target(target)
+                label = dashboard_settings.app_name(selected)
+                try:
+                    if isinstance(selected, dict):
+                        target = selected['target']
+                    else:
+                        programs = load('shell').scan_programs()
+                        target = dashboard_settings.installed_target(programs, label) or dashboard_settings.APPS[selected]
+                    open_target(target)
+                except (OSError, RuntimeError, ValueError) as exc:
+                    self.log(f'Could not open {label}: {exc}')
+                    self.panel_notice(banner_text(f'Could not open {label}'), 'error', 6)
+                else:
+                    self.panel_notice(banner_text(f'Launch requested: {label}'), 'ok', 2)
         elif kind == 'dashboard-output':
             ids, outputs = getattr(self, 'dashboard_outputs', ([], {}))
             revision = outputs.get('output_revision')
