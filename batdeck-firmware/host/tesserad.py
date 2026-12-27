@@ -106,6 +106,7 @@ def rotate_log():
 
 PANEL_JOBS = ('press', 'api-press', 'feedback', 'push', 'force-push', 'brightness', 'dim', 'wake', 'panel-woke',
               'screen-deck')
+BOOT_PROBE_INTERVAL = 5  # a UART bridge can stay connected while the ESP reboots
 CLOCK_INTERVAL = 600  # seconds between PC clock updates for panels without Wi-Fi
 
 
@@ -155,6 +156,12 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         # foreground app remains active. Focus automation resumes on app change.
         self.manual_focus_exe = ''
         self.last_push = None
+        self.page_asset_panel = None
+        self.page_asset_targets = set()
+        self.page_asset_pending = {}
+        self.page_asset_sent_at = {}
+        self.page_asset_epoch = 0
+        self.boot_probe_at = time.monotonic()
         # Labels of the last two acknowledged pushes of the shown page: a press
         # carries the label the panel showed, which a dynamic label may have
         # changed since. Another page's labels never match.
@@ -401,7 +408,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                 color = '#FFB13B'
             entry = dict(
                 id=button['id'], label=label,
-                icon=self.resolve_icon(button), color=color, title=button.get('title', {}))
+                icon=self.resolve_icon(button), color=color, title={**self.config.get('key_appearance', {}), **button.get('title', {})})
             if button.get('hold_actions'):
                 entry['hold'] = True  # the panel reports long presses for this key
             if button.get('double_actions'):
@@ -421,6 +428,48 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             result.append(entry)
         return result
 
+    def deferred_page_assets(self):
+        """Only the tested P4 image-ACK protocol supports interruptible late icons."""
+        info = getattr(self.panel, 'info', None)
+        return isinstance(info, dict) and info.get('boardId') == 'batdeck-p4-waveshare43' and bool(info.get('imgAck'))
+
+    def queue_page_icons(self, panel, buttons):
+        if panel is not self.page_asset_panel:
+            self.page_asset_panel = panel
+            self.page_asset_pending.clear()
+            self.page_asset_sent_at.clear()
+        targets = {b.get('icon', '') for b in buttons if b.get('icon', '').startswith('im:')}
+        self.page_asset_targets = targets
+        for name in sorted(targets):
+            if name in panel.assets_sent:
+                panel.assets_sent.move_to_end(name)
+        self.page_asset_pending = {name: self.page_asset_pending.get(name, 0.0)
+                                   for name in sorted(targets) if name not in panel.assets_sent}
+
+    def pump_page_icons(self):
+        """Send one visible icon only when interactive jobs can run first."""
+        panel = self.panel
+        if (panel is None or panel is not self.page_asset_panel or self.connection_failed.is_set()
+                or self.stop.is_set() or self.screen_capture is not None or self.panel_view not in (None, 0)
+                or not self.jobs.empty()):
+            return
+        now = time.monotonic()
+        name = next((name for name, retry in self.page_asset_pending.items() if now >= retry), None)
+        if name is None:
+            return
+        epoch = self.page_asset_epoch
+        try:
+            done = panel.push_assets([{'icon': name}], self.assets, protected=self.page_asset_targets,
+                                     should_yield=lambda: self.page_asset_epoch != epoch or self.panel is not panel
+                                     or self.panel_view not in (None, 0) or self.stop.is_set())
+        except (OSError, ValueError, TimeoutError) as exc:
+            self.log(f'Shortcut icon unavailable: {exc}')
+            self.page_asset_pending[name] = now + 60
+        else:
+            if done is not False:
+                self.page_asset_pending.pop(name, None)
+                self.page_asset_sent_at[name] = time.monotonic()
+
     def push_page(self, force=False):
         if self.panel is None or self.connection_failed.is_set():
             self.last_push = None  # nothing to draw on; the page is pushed in full when a panel connects
@@ -428,19 +477,28 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         buttons = self.current_buttons()
         payload = json.dumps(buttons, sort_keys=True)
         if force or payload != self.last_push:
-            if hasattr(self.panel, 'push_assets'):
+            if hasattr(self.panel, 'push_assets') and not self.deferred_page_assets():
                 try:
                     self.panel.push_assets(buttons, self.assets)
                 except (ValueError, TimeoutError) as exc:
                     self.log(f'Shortcut icons unavailable; sending controls anyway: {exc}')
             if not self.dimmed:
                 self.panel.send_line('AD_DISPLAY_WAKE')
-            self.panel.push_buttons(buttons)
+            panel = self.panel
+            try:
+                panel.push_buttons(buttons)
+            except TimeoutError:
+                if panel is self.panel:
+                    self.log('Layout acknowledgement timed out twice; reopening the deck connection')
+                    self.connection_failed.set()
+                raise
             self.layout_synced_at = time.time()
             self.panel.send_line('AD_CONTEXT ' + json.dumps({'profile': self.profile, 'page': self.page,
                                                              'canBack': bool(self.folder_stack)}))
             self.send_panel_page_position()
             self.last_push = payload
+            if self.deferred_page_assets():
+                self.queue_page_icons(panel, buttons)
             path = (self.profile, self.page)
             labels = {b['id']: b['label'] for b in buttons}
             fresh = force or not self.pushed_labels or self.pushed_labels[-1][0] != path
@@ -469,6 +527,33 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             raise
         self.events.add('page', profile=self.profile, page=page)
         return True
+
+    def recover_panel_view(self):
+        """The physical screen can survive a fast host restart. Do not assume
+        dashboard is the shortcut page just because the host starts at main."""
+        if self.device_info.get('boardId') != 'batdeck-p4-waveshare43':
+            return
+        self.panel_view = None
+        try:
+            status = self.panel.probe_view()
+        except (OSError, ValueError, TimeoutError):
+            return  # optional read-only diagnostic; ordinary reconnect remains authoritative
+        if not isinstance(status, dict):
+            return
+        reported_view = status.get('view')
+        if not isinstance(reported_view, str):
+            return
+        view = {'keys': 0, 'agents': 1, 'mixer': 2, 'status': 4, 'dashboard': 4}.get(reported_view)
+        if view is None:
+            return
+        self.panel_view = view
+        profile, page = status.get('profile'), status.get('page')
+        if isinstance(profile, str) and isinstance(page, str) and profile in self.config['profiles']:
+            if page in self.config['profiles'][profile]['pages']:
+                if (profile, page) != (self.profile, self.page):
+                    self.folder_stack.clear()  # an old folder stack cannot describe another page
+                    self.profile, self.page = profile, page
+        self.log(f'Physical panel view recovered: {status["view"]}')
 
     def push_first_page(self):
         """The page a panel gets when it connects. A layout or picture the panel refuses is that page's problem and
@@ -681,6 +766,9 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
     def heartbeat(self, panel, now):
         """One beat: keeps the panel's PC indicator lit and its clock right without Wi-Fi."""
         panel.send_line('AD_PING')
+        if self.device_info.get('bootId') is not None and now - self.boot_probe_at >= BOOT_PROBE_INTERVAL:
+            panel.send_line('{"cmd":"get_info"}')
+            self.boot_probe_at = now
         hours = self.clock_format()
         if now - self.clock_sent_at >= CLOCK_INTERVAL or hours != self.clock_hours_sent:  # a new format shows at once
             panel.send_line(f'AD_TIME {time.strftime("%Y-%m-%dT%H:%M:%S")} {hours}')
@@ -706,6 +794,8 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                 self.dropped_jobs += len(jobs)
                 raise Busy('The host is busy: the action queue is full')
             for job in jobs:
+                if job[0] not in ('push', 'image-missing', 'stats', 'tick'):
+                    self.page_asset_epoch += 1
                 self.jobs.put_nowait(job)
 
     def schedule_job(self, job, delay):
@@ -754,6 +844,8 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         try:
             while not self.stop.is_set() and panel is self.panel:
                 for line in panel.read_lines():
+                    if 'task_wdt:' in line or line.startswith(('Guru Meditation Error', 'Backtrace:')):
+                        self.log(f'Panel diagnostic: {line[:500]}')
                     if line.startswith('AD_SCREEN '):
                         capture = self.screen_capture
                         if capture:
@@ -778,7 +870,15 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                             continue
                         if not isinstance(message, dict):
                             continue
-                        if message.get('type') == 'deck_event':
+                        if message.get('type') == 'info':
+                            previous = self.device_info.get('bootId')
+                            boot = message.get('bootId')
+                            if type(previous) is int and type(boot) is int and boot != previous and panel is self.panel:
+                                # The UART bridge survived the reset, but the deck's image cache did not.
+                                # Keep the previous boot ID until the reconnect can report the reset reason.
+                                self.connection_failed.set()
+                                return
+                        elif message.get('type') == 'deck_event':
                             if type(message.get('button')) is int:
                                 self.enqueue(('press', message['button'], message.get('label'),
                                               message.get('hold') is True, time.monotonic()))
@@ -793,7 +893,7 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                         elif message.get('type') == 'fader' and isinstance(message.get('id'), str) and type(message.get('level')) is int:
                             self.enqueue(('fader', message['id'][:80], max(0, min(100, message['level']))))
                         elif message.get('type') == 'image' and isinstance(message.get('id'), str) and message['id'].startswith('im:'):
-                            self.enqueue(('image-missing', message['id'][:80]))
+                            self.enqueue(('image-missing', message['id'][:80], time.monotonic()))
                         elif message.get('type') == 'view':
                             view = message.get('v')
                             self.panel_view = view if type(view) is int else None
@@ -936,12 +1036,31 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         elif kind == 'image-missing':
             # the panel dropped an image from its cache that the host thought it had: send it again, at most
             # once a minute per image, so an image that cannot be shown does not loop
+            name = job[1]
+            if self.deferred_page_assets() and self.panel is self.page_asset_panel and name in self.page_asset_targets:
+                requested_at = job[2] if len(job) > 2 else time.monotonic()
+                if name not in self.page_asset_pending and requested_at > self.page_asset_sent_at.get(name, -1e9):
+                    asked = getattr(self, 'images_asked', {})
+                    self.images_asked = asked
+                    now = time.monotonic()
+                    if now - asked.get(name, -1e9) > 60:
+                        asked[name] = now
+                        self.panel.assets_sent.pop(name, None)
+                        self.page_asset_pending[name] = 0.0
+                return
+            if self.deferred_page_assets() and self.panel_view == 0:
+                # Late notifications from a page that is no longer shown.
+                return
             asked = getattr(self, 'images_asked', {})
             self.images_asked = asked
             if self.panel is not None and time.monotonic() - asked.get(job[1], -1e9) > 60:
                 asked[job[1]] = time.monotonic()
                 self.panel.assets_sent.pop(job[1], None)
                 if self.device_info.get('dashboardArtwork') and self.pc.snapshot().get('artwork', ('', b''))[0] == job[1]:
+                    self.cockpit_at = 0.0
+                elif self.deferred_page_assets():
+                    # Old page requests cannot delay the new page. Dashboard images
+                    # are handled by its own tick, not by pushing a shortcut layout.
                     self.cockpit_at = 0.0
                 else:
                     self.push_page(force=True)
@@ -1017,8 +1136,13 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
     def worker_loop(self):
         while not self.stop.is_set():
             try:
-                job = self.jobs.get(timeout=.2)
+                job = self.jobs.get(timeout=.05 if self.page_asset_pending and self.panel_view in (None, 0) else .2)
             except queue.Empty:
+                try:
+                    with self.state_lock:
+                        self.pump_page_icons()
+                except Exception as exc:
+                    self.log(f'Deferred icon failed: {exc}')
                 continue
             try:
                 while not self.stop.is_set():
@@ -1157,9 +1281,14 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                         previous_boot = self.device_info.get('bootId')
                         self.device_info = getattr(self.panel, 'info', {}) or {}
                         self.note_panel_restart(previous_boot)
+                        self.boot_probe_at = time.monotonic()
                         self.cockpit_sent = {}
                         remember_port(self.port, self.device_state_path)
                         self.connection_failed.clear()
+                        # Before the reader starts, query the view actually left on the panel.
+                        # This also makes the very first page indicator agree with that view.
+                        with self.state_lock:
+                            self.recover_panel_view()
                         if self.question_open():  # after the flag: the worker skips a question while the link is down
                             self.enqueue(('question',))
                         connect_error = None

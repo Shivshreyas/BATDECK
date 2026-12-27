@@ -533,6 +533,7 @@ static void usb_console_task(void *)
     const uint32_t boot_id = esp_random();
     const char *const reset_reason = reset_reason_name();
     uint32_t wake_seen = deck_model_wake_sequence();
+    bool sleeping = false;
     /* A hung loop restarts the panel (CONFIG_ESP_TASK_WDT_TIMEOUT_S); every read below returns within 20 ms. */
     const bool watched = esp_task_wdt_add(nullptr) == ESP_OK;
     for (;;) {
@@ -545,6 +546,11 @@ static void usb_console_task(void *)
         if (!s_app_confirmed && esp_timer_get_time() > 60LL * 1000000) app_confirm();
         /* A touch on the dimmed panel: restore the backlight here and tell the
          * host, which resets its idle timer instead of seeing a key press. */
+        const bool sleep = ui_standalone_sleep();
+        if (sleep != sleeping && bsp_display_brightness_set(sleep ? 0 : s_brightness) == ESP_OK) {
+            sleeping = sleep;
+            deck_model_set_dimmed(sleep);
+        }
         const uint32_t wake = deck_model_wake_sequence();
         if (wake != wake_seen) {
             wake_seen = wake;
@@ -552,8 +558,10 @@ static void usb_console_task(void *)
              * now, so it is not dimmed, or the next tap would only "wake" it. */
             deck_model_set_dimmed(false);
             bsp_display_brightness_set(s_brightness);
-            printf("{\"type\":\"wake\"}\n");
-            fflush(stdout);
+            if (deck_model_host_linked(3500)) {
+                printf("{\"type\":\"wake\"}\n");
+                fflush(stdout);
+            }
         }
         layout_flush_if_due();
         brightness_flush_if_due();
@@ -660,6 +668,7 @@ static void usb_console_task(void *)
                 cJSON_AddNumberToObject(reply,"uptime",esp_timer_get_time()/1000000);cJSON_AddNumberToObject(reply,"heap",heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
                 cJSON_AddNumberToObject(reply,"psramFree",heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
                 cJSON_AddBoolToObject(reply,"dashboard",true);
+                cJSON_AddBoolToObject(reply,"standalone",true);
                 cJSON_AddBoolToObject(reply,"dashboardArtwork",true);
                 cJSON_AddBoolToObject(reply,"dashboardModes",true);
                 cJSON_AddBoolToObject(reply,"dashboardAppIcons",true);

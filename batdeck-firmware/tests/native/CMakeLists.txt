@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(tessera_native LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
+add_library(standalone_checks OBJECT standalone.cpp)
+target_include_directories(standalone_checks PRIVATE ../../main)
 set(CMAKE_C_STANDARD 11)
 get_filename_component(ROOT "../.." ABSOLUTE)
 set(LVGL "${ROOT}/managed_components/lvgl__lvgl")
@@ -20,7 +22,23 @@ add_executable(test_ui test_ui.cpp "${ROOT}/main/deck_model.c" "${ROOT}/main/dec
   "${ROOT}/main/ui/fonts/deck_lucide_60.c" "${ROOT}/main/ui/fonts/fq_dejavu_16.c"
   "${ROOT}/main/ui/fonts/fq_dejavu_20.c" "${ROOT}/main/ui/fonts/fq_dejavu_24.c"
   "${ROOT}/main/ui/fonts/fq_dejavu_28.c" "${ROOT}/main/ui/fonts/fq_dejavu_bold_20.c"
-  "${ROOT}/main/ui/fonts/fq_dejavu_bold_24.c" "${ROOT}/main/ui/fonts/fq_dejavu_bold_28.c" "${ROOT}/main/ui/fonts/fq_dejavu_bold_40.c")
+  "${ROOT}/main/ui/fonts/fq_dejavu_bold_24.c" "${ROOT}/main/ui/fonts/fq_dejavu_bold_28.c" "${ROOT}/main/ui/fonts/fq_dejavu_bold_40.c"
+  "${ROOT}/main/ui/fonts/cc_assets.c"
+  "${ROOT}/main/ui/fonts/cc_b11.c"
+  "${ROOT}/main/ui/fonts/cc_b12.c"
+  "${ROOT}/main/ui/fonts/cc_b13.c"
+  "${ROOT}/main/ui/fonts/cc_b15.c"
+  "${ROOT}/main/ui/fonts/cc_b17.c"
+  "${ROOT}/main/ui/fonts/cc_b19.c"
+  "${ROOT}/main/ui/fonts/cc_b24.c"
+  "${ROOT}/main/ui/fonts/cc_b28.c"
+  "${ROOT}/main/ui/fonts/cc_b31.c"
+  "${ROOT}/main/ui/fonts/cc_mono73.c"
+  "${ROOT}/main/ui/fonts/cc_r10.c"
+  "${ROOT}/main/ui/fonts/cc_r11.c"
+  "${ROOT}/main/ui/fonts/cc_r12.c"
+  "${ROOT}/main/ui/fonts/cc_r15.c"
+  "${ROOT}/main/ui/fonts/cc_r17.c")
 target_include_directories(test_ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${ROOT}/main"
   "${ROOT}/managed_components/espressif__cjson/cJSON")
 target_link_libraries(test_ui PRIVATE lvgl_native)

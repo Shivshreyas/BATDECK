@@ -41,9 +41,14 @@ class MediaReader:
         if key != self._art_key:
             self._art_key, self._art_retry, self._art = key, 0.0, ('', b'')
         if not self._art[0] and time.monotonic() >= self._art_retry:
-            self._art_retry = time.monotonic() + 15
             try:
-                self._art = await _read_with_deadline(self._thumbnail(properties.thumbnail), 1.0)
+                # Browsers may publish media metadata before a thumbnail.
+                # A missing reference is not a failed image transfer: retry on the next poll.
+                reference = properties.thumbnail
+                if reference is None:
+                    return self._art
+                self._art_retry = time.monotonic() + 15
+                self._art = await _read_with_deadline(self._thumbnail(reference), 1.0)
             except (AttributeError, ImportError, OSError, ValueError, RuntimeError, TypeError):
                 pass
         return self._art

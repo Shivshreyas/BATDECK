@@ -771,7 +771,8 @@ static bool IRAM_ATTR display_bridge_v9_complete_double_wait_isr(esp_lv_adapter_
     bool notify = false;
 
     portENTER_CRITICAL_ISR(&impl->double_sync_lock);
-    if (impl->double_wait_active && impl->switch_seq > impl->double_wait_switch_seq) {
+    ++impl->switch_seq;
+    if (impl->double_wait_active && impl->switch_seq != impl->double_wait_switch_seq) {
         impl->double_wait_active = false;
         notify = true;
     }
@@ -1697,7 +1698,7 @@ static esp_err_t display_bridge_v9_dummy_draw_flush_buf(esp_lv_adapter_display_b
     }
 
     const bool rotated = bridge_mode_uses_rotated_nonpartial_pipeline_release(impl);
-    if (!rotated && bridge_mode_uses_double_switch_wait(mode)) {
+    if (bridge_mode_uses_double_switch_wait(mode)) {
         return display_bridge_v9_dummy_publish_double_wait(impl, frame_buffer);
     }
     if (!rotated && mode == ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_FULL) {
@@ -1909,10 +1910,7 @@ display_bridge_v9_handle_frame_buf_complete(esp_lv_adapter_display_bridge_v9_t *
         return false;
     }
 
-    impl->switch_seq++;
-
-    if (bridge_mode_uses_rotated_nonpartial_pipeline_release(impl) ||
-            mode == ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_FULL ||
+    if (mode == ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_FULL ||
             mode == ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_PARTIAL ||
             mode == ESP_LV_ADAPTER_TEAR_AVOID_MODE_DOUBLE_PARTIAL) {
         display_bridge_pipeline_release_buf_isr(&impl->pipeline);
@@ -2653,21 +2651,12 @@ static void display_bridge_v9_flush_direct_rotate(esp_lv_adapter_display_bridge_
     flush_dirty_save(&impl->dirty);
     flush_dirty_copy(impl, impl->draw_fb, color_map, &impl->dirty);
 
-    esp_err_t ret = display_bridge_v9_blit_full_frame(impl, impl->draw_fb, false);
+    esp_err_t ret = display_bridge_v9_dummy_publish_double_wait(impl, impl->draw_fb);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Blit failed: %s", esp_err_to_name(ret));
         display_manager_flush_ready(disp);
         return;
     }
-
-    display_bridge_pipeline_mark_buf_busy(&impl->pipeline, impl->disp_fb);
-    struct display_pipeline_buf *next = display_bridge_pipeline_wait_free_buf(&impl->pipeline);
-    if (!next) {
-        display_manager_flush_ready(disp);
-        return;
-    }
-    impl->disp_fb = impl->draw_fb;
-    impl->draw_fb = next->buffer;
 
     /* Sync dirty regions to another buffer */
     flush_dirty_copy(impl, impl->draw_fb, color_map, &impl->dirty);
@@ -2701,18 +2690,28 @@ static void display_bridge_v9_flush_full_rotate(esp_lv_adapter_display_bridge_v9
                        logical_w, logical_h, physical_w, physical_h,
                        bridge_rotation(impl), color_bytes);
 
-    esp_err_t ret = display_bridge_v9_blit_full_frame(impl, impl->draw_fb, false);
+    /* The completion ISR can run before blit returns. With only two scanout
+     * buffers, use the switch sequence instead of queueing the old front late. */
+    const bool double_buffered = bridge_mode_uses_double_switch_wait(impl->cfg.base.tear_avoid_mode);
+    esp_err_t ret = double_buffered
+                    ? display_bridge_v9_submit_double_buffer(impl, impl->draw_fb)
+                    : display_bridge_v9_blit_full_frame(impl, impl->draw_fb, false);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Blit failed: %s", esp_err_to_name(ret));
     } else {
         if (batdeck_capture_frame)
             batdeck_capture_frame(color_map, logical_w, logical_h, disp->buf_act->header.stride, color_bytes);
-        display_bridge_pipeline_mark_buf_busy(&impl->pipeline, impl->disp_fb);
-
-        struct display_pipeline_buf *next = display_bridge_pipeline_wait_free_buf(&impl->pipeline);
-        if (next) {
+        if (double_buffered) {
+            void *old_disp = impl->disp_fb;
             impl->disp_fb = impl->draw_fb;
-            impl->draw_fb = next->buffer;
+            impl->draw_fb = old_disp;
+        } else {
+            display_bridge_pipeline_mark_buf_busy(&impl->pipeline, impl->disp_fb);
+            struct display_pipeline_buf *next = display_bridge_pipeline_wait_free_buf(&impl->pipeline);
+            if (next) {
+                impl->disp_fb = impl->draw_fb;
+                impl->draw_fb = next->buffer;
+            }
         }
     }
 

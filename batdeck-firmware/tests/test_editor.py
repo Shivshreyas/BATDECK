@@ -284,6 +284,42 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(bundle['left_out'], ['the calendar address'])
         self.assertEqual(bundle['redacted'], [])
 
+    def test_portable_backup_keeps_order_theme_and_icon(self):
+        import base64
+        from io import BytesIO
+        from PIL import Image
+
+        png = BytesIO()
+        Image.new('RGBA', (16, 16), (255, 90, 30, 255)).save(png, format='PNG')
+        icon = self.editor.assets.import_image(base64.b64encode(png.getvalue()).decode())['id']
+        pages = self.config['profiles']['Main']['pages']
+        pages['First'][0]['icon'] = icon
+        pages['First'][0]['actions'] = [{'type': 'open', 'target': 'shell:AppsFolder\\Absent.App!App'}]
+        self.config['profiles']['Main']['pages'] = {'Empty': pages['Empty'], 'First': pages['First']}
+        self.path.write_text(json.dumps(self.config), encoding='utf-8')
+        self.editor.command('editor-theme', {'theme': 'plum'})
+        self.login()
+        with self.request('/api/export') as reply:
+            bundle = json.load(reply)
+        images = bundle.pop('assets')
+        preferences = bundle.pop('portable_preferences')
+        bundle.pop('redacted')
+        bundle.pop('left_out')
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder) / 'profiles.json'
+            other.write_text(json.dumps(self.config), encoding='utf-8')
+            restored = Editor(other, dashboard=lambda: {})
+            imported = restored.assets.import_image(images[icon])['id']
+            bundle['profiles']['Main']['pages']['First'][0]['icon'] = imported
+            restored.save({'config': bundle, 'revision': restored.read()['revision']})
+            self.assertEqual(list(restored.read()['config']['profiles']['Main']['pages']), ['Empty', 'First'])
+            self.assertTrue(restored.assets.exists(imported))
+            self.assertEqual(restored.command('editor-theme', preferences)['theme'], 'plum')
+            with patch.object(restored, 'programs', return_value={'programs': []}):
+                review = restored.command('review', {'config': bundle, 'check_apps': True})
+            self.assertEqual(len(review['missing_apps']), 1)
+            self.assertIn('Absent.App', review['missing_apps'][0]['target'])
+
     def test_large_icon_catalog_and_persistent_preferences(self):
         self.login()
         with self.request('/api/icons') as reply:

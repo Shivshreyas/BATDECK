@@ -1,12 +1,14 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 void ui_init(void);
+bool ui_standalone_sleep(void);
 /* Plays the boot screen over the deck, then shows the keys; call once, after ui_init. */
 void ui_boot_start(void);
 /* The firmware version the about sheet shows; call before ui_init. */

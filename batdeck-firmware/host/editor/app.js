@@ -171,15 +171,22 @@ function renderInspector() {
   const selectedIcon=packIcons.get(b.icon);
   const iconButton=button(`${selectedIcon?.name||iconNames[b.icon]||'Default icon'} · Choose icon…`,openIcons,'prop-field');
   const upload=element('input',{type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',hidden:'hidden'});upload.onchange=()=>chooseImage(upload.files[0]).catch(showError);
-  const sizeField=field('Text size',String(base.title?.size||16),v=>mutate(()=>{base.title??={};base.title.size=Number(v);}),{values:['16','20','24','28']});
+  const override=(key,label,choices,convert=value=>value)=>field(
+    label,base.title?.[key]===undefined?'':String(base.title[key]),value=>mutate(()=>{
+      base.title??={};
+      if(value==='')delete base.title[key];else base.title[key]=convert(value);
+    }),{values:[['','Device default'],...choices]});
+  const sizeField=override('size','Label size',APPEARANCE_SIZES,Number);
+  const faceField=override('font','Font',APPEARANCE_FONTS);
+  const weightField=override('bold','Weight',APPEARANCE_WEIGHTS,value=>value==='true');
+  const iconSizeField=override('icon_size','Icon size',APPEARANCE_ICONS,Number);
   const positionField=field('Position',base.title?.position||'bottom',v=>mutate(()=>{base.title??={};base.title.position=v;}),{values:[['bottom','Bottom'],['top','Top'],['middle','Middle'],['hidden','Hide text']]});
-  const boldButton=button(base.title?.bold?'Bold ✓':'Bold',()=>mutate(()=>{base.title??={};base.title.bold=!base.title.bold;}),'outline');
   const pinButton=button(config.profiles[profile].pinned?.includes(base)?'◆ Unpin':'◇ Pin',togglePin,'outline');
   const first=activeActions()?.[0],widget=(base.span||1)>1&&base.live;
   const toActions=()=>{inspectorTab='actions';renderInspector();};
   const row=(name,...nodes)=>element('div',{class:'prop-row'},text('span',name,'prop-name'),element('div',{class:'prop-value'},...nodes));
   const titleRow=row('Title',nameInput,meter);titleRow.classList.add('prop-row-title');
-  const textRow=row('Text',sizeField,positionField,boldButton,pinButton);textRow.classList.add('prop-row-text');
+  const textRow=row('Text',faceField,weightField,sizeField,positionField,pinButton);textRow.classList.add('prop-row-text');
   const swatches=element('div',{class:'color-swatches',role:'group','aria-label':'Icon color'},...ICON_COLORS.map(([value,name])=>{
     const on=(b.color||'#35D07F').toUpperCase()===value,swatch=button('',()=>mutate(()=>setColor(value)),'color-swatch'+(on?' on':''),name);
     swatch.style.setProperty('--swatch',value);swatch.setAttribute('aria-label',name);swatch.setAttribute('aria-pressed',String(on));return swatch;}),color);
@@ -188,7 +195,7 @@ function renderInspector() {
   if(widget)previewLabel.textContent=widgetText(base).label;
   // a widget draws its own text, so its title, icon and text rows would do nothing
   panel.append(element('div',{class:'prop-card'},head,element('div',{class:'prop-preview'},iconVisual(b.icon,b.color,'prop-icon'),previewLabel),
-    element('div',{class:'prop-rows'},...(widget?[]:[titleRow,row('Icon',iconButton,button('Upload custom icon…',()=>upload.click(),'outline'),upload),row('Icon color',swatches)]),
+    element('div',{class:'prop-rows'},...(widget?[]:[titleRow,row('Icon',iconButton,button('Upload custom icon…',()=>upload.click(),'outline'),upload),row('Icon color',swatches),row('Icon size',iconSizeField)]),
       actionRow(first,toActions,row),...(widget?[]:[textRow]),...(wideRows(base,row)),renderStyle(row))));
   const confirm=element('label',{class:'check-option'},element('input',{type:'checkbox'}),element('span',{},text('strong','Hold to confirm'),text('small','The panel runs the key only after a 0.6 s hold, so a brush does nothing.')));
   const confirmBox=confirm.querySelector('input');confirmBox.checked=base.confirm===true;
@@ -429,6 +436,35 @@ function dialog(title,fields,onSave,saveLabel='Save') {
   d.querySelector('form').onsubmit=event=>{event.preventDefault();const form=new FormData(event.target);const values={};for(const f of fields)values[f.name]=f.type==='checkbox'?form.has(f.name):form.get(f.name);try{onSave(values);d.close();}catch(error){$('#dialog-error').textContent=error.message;}};
   d.showModal();setTimeout(()=>d.querySelector('input,textarea')?.focus(),30);
 }
+const APPEARANCE_FONTS=[['satoshi','Satoshi'],['dejavu','DejaVu Sans']];
+const APPEARANCE_WEIGHTS=[['false','Regular'],['true','Bold']];
+const APPEARANCE_SIZES=['16','20','24','28'];
+const APPEARANCE_ICONS=Array.from({length:8},(_,index)=>String(32+index*4));
+function deviceAppearanceSettings() {
+  const current=config.key_appearance||{};
+  dialog('Device appearance',[
+    {name:'font',label:'Shortcut font',options:APPEARANCE_FONTS,value:current.font||'satoshi'},
+    {name:'bold',label:'Weight',options:APPEARANCE_WEIGHTS,value:String(current.bold||false)},
+    {name:'size',label:'Label size',options:APPEARANCE_SIZES,value:String(current.size||16)},
+    {name:'icon_size',label:'Icon size',options:APPEARANCE_ICONS,value:String(current.icon_size||52)}
+  ],values=>mutate(()=>{config.key_appearance={font:values.font,bold:values.bold==='true',size:Number(values.size),icon_size:Number(values.icon_size)};}));
+  const fields=$('#dialog-fields'),symbol=iconVisual('lc:e0d7','#B4D0F1','device-appearance-icon');
+  const caption=text('span','Explorer','device-appearance-label'),sample=element('div',{class:'device-appearance-sample'},symbol,caption);
+  const update=()=>{
+    const value=name=>fields.querySelector(`[name="${name}"]`).value;
+    const look={font:value('font'),bold:value('bold')==='true',size:Number(value('size')),icon_size:Number(value('icon_size'))};
+    styleAppearancePreview(symbol,caption,look);
+  };
+  const reset=button('Reset to defaults',()=>{
+    for(const [name,value] of Object.entries({font:'satoshi',bold:'false',size:'16',icon_size:'52'}))
+      fields.querySelector(`[name="${name}"]`).value=value;
+    update();
+  },'outline');
+  sample.setAttribute('aria-label','Shortcut appearance preview');
+  fields.append(sample,reset);
+  fields.querySelectorAll('select').forEach(select=>select.addEventListener('change',update));
+  update();
+}
 function openTemplates() {
   if(!actionCatalog.templates.length)return toast('No templates are available.');
   const choices=actionCatalog.templates.map((template,index)=>[String(index),`${template.name} · ${template.description}`]);
@@ -543,23 +579,24 @@ function pageSettings() {dialog('Page settings',[{name:'name',label:'Page name',
   if(!name||(name!==page&&config.profiles[profile].pages[name]))throw new Error('Choose a new page name.');
   if(name!==page)changePage(name);
 });}
-async function exportConfig() {await save();const {left_out:leftOut=[],...bundle}=await api('export');const blob=new Blob([JSON.stringify(bundle,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a',{href:url,download:'tessera-profiles.json'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exportSummary(bundle,leftOut);}
+async function exportConfig() {await save();const {left_out:leftOut=[],...bundle}=await api('export');const blob=new Blob([JSON.stringify(bundle,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a',{href:url,download:'BATDECK-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exportSummary(bundle,leftOut);}
 /* After an export: what the file holds, and what stayed on this PC. */
 function exportSummary(bundle,leftOut) {
   const keys=Object.values(bundle.profiles||{}).reduce((n,p)=>n+profileButtons(p).length,0);
-  const kept=`tessera-profiles.json holds ${Object.keys(bundle.profiles||{}).length} profile(s) with ${keys} key(s).`;
+  const kept=`BATDECK-backup.json holds ${Object.keys(bundle.profiles||{}).length} profile(s) with ${keys} key(s).`;
   const notes=[...leftOut.map(item=>`Left out: ${item}.`),...(bundle.redacted||[]).map(name=>`A credential in a web request became $(env:${name}); set that environment variable on the PC that imports the file.`)];
   if(!notes.length)return toast(kept+' Nothing was left out.');
   askDialog('Exported',[kept,...notes].join('\n'),{cancel:null});
 }
 async function importConfig(file) {
-  if(!file)return;if(file.size>16*1024*1024)throw new Error('The file is over 16 MB, so it is not a Tessera export. Nothing was changed.');
-  let data;try{data=JSON.parse(await file.text());}catch{throw new Error('This file is not a Tessera export (it is not valid JSON). Nothing was changed.');}
+  if(!file)return;if(file.size>16*1024*1024)throw new Error('The file is over 16 MB, so it cannot be restored. Nothing was changed.');
+  let data;try{data=JSON.parse(await file.text());}catch{throw new Error('This file is not a BATDECK backup (it is not valid JSON). Nothing was changed.');}
   if(!data.profiles||!Object.keys(data.profiles).length)throw new Error('The file contains no profiles.');
   delete data.left_out;
-  const {assets:bundledAssets,redacted,...bundle}=data;
-  const {findings}=await api('command/review',{config:bundle});
-  const choice=await importPreview(file.name,data,findings);if(!choice)return;
+  const {assets:bundledAssets,redacted,portable_preferences:preferences,...bundle}=data;
+  delete data.portable_preferences;
+  const {findings,missing_apps:missingApps=[]}=await api('command/review',{config:bundle,check_apps:true});
+  const choice=await importPreview(file.name,data,findings,missingApps,preferences);if(!choice)return;
   if(findings.length&&!choice.keepRisky){
     // Take every section the host cleaned, the rail shortcuts in panel too, not only profiles and rules.
     const safe=await api('command/sanitize',{config:bundle});Object.assign(data,safe.config);
@@ -576,6 +613,11 @@ async function importConfig(file) {
     // Undo the import only when nothing was edited while the save ran; edits made on top of it stay, with their undo steps.
     if(importVersion<0||version===importVersion){config=previous;history.length=Math.min(mark,history.length);dirty=wasDirty;if(!dirty&&!conflicted)setSaveState('✓ Saved on the PC');}
     renderAll();throw new Error('The file was not imported and nothing was changed. '+error.message);}
+  if(!added&&allowedThemes.includes(preferences?.theme)){
+    editorTheme.value=preferences.theme;
+    editorTheme.dispatchEvent(new Event('change'));
+    await themeWrites;
+  }
 }
 /* Import as new: the file's profiles join the current ones, renamed where a name is taken; their profile switches follow the rename. */
 function addProfiles(profiles) {
@@ -585,19 +627,26 @@ function addProfiles(profiles) {
   return {config:merged,names};
 }
 /* What a file brings before anything changes: its profiles, pages and keys, what the host flagged, and add or replace. */
-function importPreview(fileName,data,findings) {
+function importPreview(fileName,data,findings,missingApps,preferences) {
   const d=$('#import-dialog'),count=list=>Array.isArray(list)?list.length:0,plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
   $('#import-source').textContent=`From “${fileName}”: ${plural(Object.keys(data.profiles).length,'profile')}, ${plural(count(data.triggers),'automatic rule')}.`;
   $('#import-contents').replaceChildren(...Object.entries(data.profiles).map(([name,item])=>{
     const pages=Object.entries(item?.pages||{}).map(([page,keys])=>`${page} (${plural(count(keys),'key')})`).join(', '),pinned=count(item?.pinned);
     return element('div',{class:'backup-row'},element('div',{},text('strong',name+(config.profiles[name]?' · this name is in use here':'')),text('small',(pages||'No pages')+(pinned?` · ${pinned} pinned`:''))));
   }));
+  if(allowedThemes.includes(preferences?.theme))
+    $('#import-contents').append(text('p','A full restore also applies the saved companion theme.','hint'));
   const keep=element('input',{type:'checkbox'});
   $('#import-findings').replaceChildren(...(findings.length?[
     text('p',`${plural(findings.length,'action')} in the file run programs, run commands or use the network. They are removed unless you keep them.`,'error'),
     element('ul',{class:'import-findings'},...findings.map(f=>text('li',`${f.risk.toUpperCase()}${f.automatic?' (automatic)':''}: ${f.where} ${f.detail}`))),
     element('label',{class:'check-option'},keep,element('span',{},text('strong','Keep these actions'),text('small','Only if you trust where the file came from.')))]
     :[text('p','Nothing in the file runs programs, runs commands or uses the network.','hint')]));
+  if(missingApps.length)$('#import-findings').append(
+    text('h3','Apps or files to match on this PC'),
+    text('p','After restoring, select the shortcut and choose its installed app or file.','hint'),
+    element('ul',{class:'import-findings'},...missingApps.map(item=>text('li',item.where+' · '+item.target)))
+  );
   $('#import-cancel').onclick=()=>d.close('cancel');d.returnValue='';
   return new Promise(resolve=>{
     d.addEventListener('close',()=>resolve(d.returnValue==='ok'?{mode:d.querySelector('[name=import-mode]:checked').value,keepRisky:keep.checked}:null),{once:true});
@@ -907,6 +956,7 @@ async function start() {
   $('#key-menu').onclick=event=>{const action=event.target.closest('[data-menu]')?.dataset.menu;if(!action)return;hideKeyMenu();if(action==='rename')renameButton();if(action==='move')moveToSlot();if(action==='page')moveToPageDialog();if(action==='duplicate')duplicateButton();if(action==='copy')copyButton();if(action==='pin')togglePin();if(action==='clear')clearButton();if(action==='test')testButton(selected).catch(showError);};
   $('#profile-templates').onclick=openTemplates;
   $('#new-profile').onclick=()=>dialog('New profile',[{name:'name',label:'Profile name',required:true,maxLength:100}],values=>{const name=values.name.trim();if(!name||config.profiles[name])throw new Error('Choose a new profile name.');mutate(()=>{config.profiles[name]={match:[],pages:{Main:[]}};profile=name;page='Main';});renderAll();});
+  $('#device-appearance-open').onclick=deviceAppearanceSettings;
   $('#export').onclick=()=>exportConfig().catch(showError);$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async()=>{try{await importConfig($('#import-file').files[0]);}catch(error){showError(error);}$('#import-file').value='';};
   $('#host-toggle').onclick=startHost;
   api('command/setup-state',{}).then(state=>{setupState=state;renderStatusBar();}).catch(()=>{});  // without it the firmware hint just shows

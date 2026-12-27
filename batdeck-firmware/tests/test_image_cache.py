@@ -59,7 +59,7 @@ class ImageCacheTests(unittest.TestCase):
                 if reply := data_answer(upload['received'], upload['size']):
                     answer(reply)
             elif line == 'AD_IMG_END':
-                answer('AD_IMG_END OK ' + panel.uploads[-1])
+                answer('AD_IMG_END INVALID' if upload['ack'] and upload['received'] != upload['size'] else 'AD_IMG_END OK ' + panel.uploads[-1])
         panel.send_line = send_line
         return panel
 
@@ -68,6 +68,18 @@ class ImageCacheTests(unittest.TestCase):
         with patch.object(panel_serial.time, 'sleep', sleep):
             panel.push_assets([{'icon': 'im:a'}], Mock(read=lambda name: raw))
         return sleep
+
+    def test_deferred_cancel_waits_for_invalid_then_next_image_succeeds(self):
+        panel, raw = self.panel({'boardId': 'batdeck-p4-waveshare43', 'imgAck': 1}), image(1, 5000)
+        checks = iter((False, True))
+        with patch.object(panel_serial.time, 'sleep'):
+            self.assertFalse(panel.push_assets([{'icon': 'im:a'}], Mock(read=lambda name: raw),
+                                              should_yield=lambda: next(checks)))
+            self.assertNotIn('im:a', panel.assets_sent)
+            self.assertEqual(sum(isinstance(line, str) and line.startswith('AD_IMG_DATA ') for line in panel.wire), 8)
+            self.assertEqual(panel.wire[-2:], ['AD_IMG_END', 'wait'])
+            self.assertTrue(panel.push_assets([{'icon': 'im:b'}], Mock(read=lambda name: raw)))
+        self.assertEqual(panel.assets_sent, {'im:b': 72 * 72 * 4})
 
     def test_old_firmware_gets_160_byte_lines_and_a_pause_after_every_four(self):
         panel, raw = self.panel(), image(12, 1300)
@@ -82,19 +94,30 @@ class ImageCacheTests(unittest.TestCase):
         panel, raw = self.panel({'imgAck': 1}), image(12, 5000)
         sleep = self.push(panel, raw)
         data = [f'AD_IMG_DATA {offset} ' + raw[offset:offset + 512].hex() for offset in range(0, 5000, 512)]
-        self.assertEqual(panel.wire, [f'AD_IMG_BEGIN im:a 5000 {zlib.crc32(raw)} ack', *data[:4], 'wait',
-                                      *data[4:8], 'wait', *data[8:], 'wait', 'AD_IMG_END', 'wait'])
+        paced = [entry for chunk in data for entry in (chunk, ('sleep', .02))]
+        self.assertEqual(panel.wire, [f'AD_IMG_BEGIN im:a 5000 {zlib.crc32(raw)} ack', *paced[:8], 'wait',
+                                      *paced[8:16], 'wait', *paced[16:], 'wait', 'AD_IMG_END', 'wait'])
         self.assertEqual(len(data[0]), len('AD_IMG_DATA 0 ') + 1024)
-        sleep.assert_not_called()
+        self.assertEqual(sleep.call_count, len(data))
         panel.ser.flush.assert_not_called()
         self.assertEqual(panel.assets_sent, {'im:a': 72 * 72 * 4 * 12})
+
+    def test_waveshare_accepts_shorter_paced_lines_with_the_same_ack_windows(self):
+        panel = self.panel({'imgAck': 1, 'boardId': 'batdeck-p4-waveshare43'})
+        raw = image(12, 5000)
+        self.push(panel, raw)
+        chunks = [item for item in panel.wire if isinstance(item, str) and item.startswith('AD_IMG_DATA ')]
+        self.assertEqual(chunks, [f'AD_IMG_DATA {offset} ' + raw[offset:offset + 256].hex()
+                                  for offset in range(0, len(raw), 256)])
+        self.assertEqual(panel.wire.count('wait'), 4)
+        self.assertIn('im:a', panel.assets_sent)
 
     def test_a_refused_image_line_stops_the_upload_at_the_window(self):
         panel = self.panel({'imgAck': 1}, data_answer=lambda received, size: 'AD_IMG_DATA INVALID')
         with self.assertRaisesRegex(ValueError, '^AD_IMG_DATA INVALID$'):
             self.push(panel, image(12, 5000))
         self.assertEqual(panel.wire[-1], 'wait')
-        self.assertEqual(len(panel.wire), 6, 'BEGIN, the first window of 4 lines and the wait; no AD_IMG_END')
+        self.assertEqual(len(panel.wire), 10, 'BEGIN, four paced lines and the wait; no AD_IMG_END')
         self.assertEqual(panel.assets_sent, {})
 
     def test_a_missing_image_acknowledgement_times_out(self):

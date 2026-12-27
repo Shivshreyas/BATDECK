@@ -32,7 +32,13 @@ BOARD_ID = 'tessera-p4'  # the default board of build_package
 CHIP = 'esp32p4'
 BOARD_CHIPS = {'tessera-p4': 'esp32p4', 'tessera-p4-crowpanel7': 'esp32p4', 'tessera-s3-ws7': 'esp32s3', 'tessera-s3-8048s070': 'esp32s3', 'batdeck-p4-waveshare43': 'esp32p4'}
 MANIFEST = 'manifest.json'
-APP_OFFSET = 0x10000
+APP_OFFSET = 0x10000  # original Tessera board packaging
+WAVESHARE_BOARD = 'batdeck-p4-waveshare43'
+WAVESHARE_APP_OFFSET = 0x20000
+WAVESHARE_SLOT_SIZE = 0x600000
+WAVESHARE_OTA_ONLY = ('BATDECK Waveshare 4.3 requires a verified app-only OTA update. '
+                      'Generic Full install/raw USB flashing is disabled to protect its partition table and user data. '
+                      'Use Update with the matching running BATDECK firmware and USB cable.')
 OTADATA_NAME = 'ota_data_initial.bin'  # written with the app by esptool so the bootloader starts ota_0 again
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 PROGRESS = re.compile(r'(\d+(?:\.\d+)?)\s*%')
@@ -68,7 +74,8 @@ class Package:
 
     @property
     def app(self) -> Image:
-        return next(image for image in self.images if image.offset == APP_OFFSET)
+        offset = WAVESHARE_APP_OFFSET if self.board == WAVESHARE_BOARD else APP_OFFSET
+        return next(image for image in self.images if image.offset == offset)
 
     @property
     def otadata(self) -> Image | None:
@@ -95,6 +102,51 @@ def app_slot_size(table: bytes) -> int | None:
     return None
 
 
+def validate_waveshare_images(images, flash, needs_full):
+    """Only accept the exact installed 32MB A/B partition layout; never treat its
+    partition-table at 0x10000 as an app. Other board formats are unchanged."""
+    by_offset = {image.offset: image for image in images}
+    if len(by_offset) != len(images) or flash.get('flash_size') != '32MB' or not needs_full:
+        raise PackageError('BATDECK Waveshare 4.3 requires its 32MB A/B firmware package')
+    table_image = by_offset.get(0x10000)
+    ota_data = by_offset.get(0x15000)
+    application = by_offset.get(WAVESHARE_APP_OFFSET)
+    if (not table_image or table_image.name != 'partition-table.bin' or
+            not ota_data or ota_data.name != OTADATA_NAME or len(ota_data.data) != 0x2000):
+        raise PackageError('BATDECK package has missing or misplaced partition metadata')
+    table = table_image.data
+    expected = ((1, 2, 0x11000, 0x4000, b'nvs'),
+                (1, 0, 0x15000, 0x2000, b'otadata'),
+                (1, 1, 0x17000, 0x1000, b'phy_init'),
+                (0, 0x10, WAVESHARE_APP_OFFSET, WAVESHARE_SLOT_SIZE, b'ota_0'),
+                (0, 0x11, 0x620000, WAVESHARE_SLOT_SIZE, b'ota_1'),
+                (1, 0x82, 0xc20000, 0x3f0000, b'storage'))
+    entries = []
+    for start in range(0, len(table) - 31, 32):
+        entry = table[start:start + 32]
+        if entry[:2] != b'\xaa\x50':
+            break
+        entries.append((entry[2], entry[3], int.from_bytes(entry[4:8], 'little'),
+                        int.from_bytes(entry[8:12], 'little'), entry[12:28].split(b'\0', 1)[0]))
+    end = len(expected) * 32
+    if (tuple(entries) != expected or table[end:end + 16] != b'\xeb\xeb' + b'\xff' * 14
+            or table[end + 16:end + 32] != hashlib.md5(table[:end]).digest()):
+        raise PackageError('BATDECK partition table does not match the installed A/B layout or checksum')
+    # ESP image header magic and extended header chip ID (0x12 = ESP32-P4).
+    # The panel's OTA backend validates the complete application before selecting it.
+    if (not application or application.name != 'tessera.bin' or not (24 <= len(application.data) <= WAVESHARE_SLOT_SIZE)
+            or application.data[0] != 0xe9 or application.data[12:14] != b'\x12\x00'):
+        raise PackageError('BATDECK package is missing a valid ESP32-P4 application at 0x20000')
+    return application
+
+
+def waveshare_ota_ready(info):
+    return (isinstance(info, dict) and info.get('boardId') == WAVESHARE_BOARD
+            and type(info.get('protocol')) is int and info['protocol'] == 4
+            and type(info.get('ota')) is int and info['ota'] == 1
+            and info.get('w') == 800 and info.get('h') == 480 and not info.get('protocolUnknown'))
+
+
 def build_package(build_dir: Path, out_dir: Path, version: str, protocol: int,
                   board: str = BOARD_ID, chip: str = CHIP) -> Path:
     """Zip the images listed in the ESP-IDF build's flasher_args.json together with a manifest."""
@@ -114,6 +166,11 @@ def build_package(build_dir: Path, out_dir: Path, version: str, protocol: int,
     manifest = {'format': FORMAT, 'board': board, 'chip': chip, 'version': version, 'protocol': protocol,
                 'flash': {key: args['flash_settings'][key] for key in ('flash_mode', 'flash_size', 'flash_freq')},
                 'files': files, 'needs_full': OTADATA_NAME in blobs}
+    if board == WAVESHARE_BOARD:
+        if protocol != 4:
+            raise PackageError('BATDECK Waveshare 4.3 packages must use protocol 4')
+        validate_waveshare_images(tuple(Image(int(f['offset'], 16), f['file'], blobs[f['file']]) for f in files),
+                                  manifest['flash'], manifest['needs_full'])
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / package_name(board, version)
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
@@ -172,7 +229,10 @@ def load_package(path: Path, supported_protocols: tuple[int, ...]) -> Package:
             if sha256(data) != expected:
                 raise PackageError(f'{name} is damaged (checksum mismatch)')
             images.append(Image(offset, name, data))
-    app = next((image for image in images if image.offset == APP_OFFSET), None)
+    if board == WAVESHARE_BOARD and protocol != 4:
+        raise PackageError('BATDECK Waveshare 4.3 packages must use protocol 4')
+    app = (validate_waveshare_images(images, flash, manifest.get('needs_full') is True)
+           if board == WAVESHARE_BOARD else next((image for image in images if image.offset == APP_OFFSET), None))
     if app is None:
         raise PackageError('The package has no application image')
     table = next((image.data for image in images if image.name == 'partition-table.bin'), b'')
@@ -190,6 +250,8 @@ def command_line(package: Package, port: str, folder: Path, mode: str = 'app', b
 
     'app' also resets the OTA data, or the bootloader would keep starting a slot left by an over-USB update.
     """
+    if package.board == WAVESHARE_BOARD:
+        raise InstallError(WAVESHARE_OTA_ONLY)
     if mode not in ('app', 'full'):
         raise ValueError("mode must be 'app' or 'full'")
     chosen = [image for image in (package.otadata, package.app) if image] if mode == 'app' else list(package.images)
@@ -224,12 +286,14 @@ def run_esptool(arguments: list[str], progress: Callable[[float], None]) -> tupl
     return code, tail.strip()
 
 
-def serial_ota(port: str, data: bytes, progress: Callable[[float], None]) -> None:
+def serial_ota(port: str, data: bytes, progress: Callable[[float], None], *, expected_board=None) -> None:
     """Send the application over the panel's own USB connection (the host is stopped, so the port is free)."""
     from panel_serial import PanelSerial
     for attempt in (1, 2):
         panel = PanelSerial(port, lambda *_: None)
         try:
+            if expected_board == WAVESHARE_BOARD and not waveshare_ota_ready(panel.info):
+                raise InstallError(WAVESHARE_OTA_ONLY + ' The re-opened USB target did not match.')
             panel.ota_upload(data, progress)
             return
         except TimeoutError:
@@ -258,8 +322,16 @@ def install(package: Package, port: str, identify: Callable[[str], dict | None],
     A Tessera panel whose protocol this host does not speak comes back as {"protocolUnknown": True}
     and can only get the full install.
     """
+    if package.board == WAVESHARE_BOARD:
+        if mode != 'app':
+            raise InstallError(WAVESHARE_OTA_ONLY)
+        if package.protocol != 4:
+            raise PackageError('BATDECK Waveshare 4.3 packages must use protocol 4')
+        validate_waveshare_images(package.images, package.flash, package.needs_full)
     progress('checking', 0)
     info = identify(port)
+    if package.board == WAVESHARE_BOARD and not waveshare_ota_ready(info):
+        raise InstallError(WAVESHARE_OTA_ONLY + ' The USB target did not report the required board, protocol and display.')
     if info is None and not force:
         raise InstallError(f'{port} did not answer as a Tessera panel. If it is new, blank or its firmware is broken, '
                            'choose "Full install" and tick "Install anyway", then try again. '
@@ -282,7 +354,13 @@ def install(package: Package, port: str, identify: Callable[[str], dict | None],
     if mode == 'app' and has_slots:
         progress('writing', 0)
         try:
-            (ota or serial_ota)(port, package.app.data, lambda percent: progress('writing', percent))
+            report = lambda percent: progress('writing', percent)
+            if ota is not None:
+                ota(port, package.app.data, report)
+            elif package.board == WAVESHARE_BOARD:
+                serial_ota(port, package.app.data, report, expected_board=package.board)
+            else:
+                serial_ota(port, package.app.data, report)
         except (OSError, ValueError) as exc:  # TimeoutError is an OSError
             raise InstallError(f'The update over USB failed ({exc}). The panel keeps its current firmware; '
                                'unplug and plug in the cable and try again.') from exc

@@ -54,6 +54,31 @@ class ClosedPortTests(unittest.TestCase):
                 self.assertTrue(daemon.connection_failed.is_set())
                 daemon.publish_runtime.assert_called()
 
+    def test_fast_reboot_on_an_open_uart_requests_a_fresh_session(self):
+        from unittest.mock import Mock
+        daemon = self.daemon()
+        panel = Mock()
+        daemon.panel = panel
+        daemon.device_info = {'bootId': 7}
+        panel.read_lines.return_value = ['{"type":"info","bootId":8,"reset":"task_wdt"}']
+        daemon.reader_loop(panel)
+        self.assertTrue(daemon.connection_failed.is_set())
+        self.assertEqual(daemon.device_info['bootId'], 7)
+        panel.read_lines.assert_called_once()
+
+    def test_heartbeat_checks_boot_id_without_probing_every_second(self):
+        from unittest.mock import Mock
+        daemon = self.daemon()
+        panel = Mock()
+        daemon.device_info = {'bootId': 7}
+        daemon.boot_probe_at = 100
+        daemon.heartbeat(panel, 104)
+        daemon.heartbeat(panel, 105)
+        daemon.heartbeat(panel, 106)
+        sent = [call.args[0] for call in panel.send_line.call_args_list]
+        self.assertEqual(sent.count('{"cmd":"get_info"}'), 1)
+        self.assertEqual(sent.count('AD_PING'), 3)
+
     def test_the_heartbeat_thread_also_ends_quietly_when_the_port_goes_away(self):
         from unittest.mock import Mock
         for error in (TypeError('byref() argument 1 must be _ctypes._CData, not None'), AttributeError('hEvent'),
@@ -93,7 +118,7 @@ class LayoutAcknowledgeTests(unittest.TestCase):
         panel = self.panel(answers_after=2)
         panel.push_buttons([{'id': 1, 'label': 'A'}])
         self.assertEqual(panel.attempts, 2)
-        self.assertEqual(panel.sent.count('AD_CFG_BEGIN'), 2)
+        self.assertEqual(panel.sent.count('\nAD_CFG_BEGIN'), 2)
 
     def test_two_missing_answers_still_report_a_timeout(self):
         panel = self.panel(answers_after=99)

@@ -552,6 +552,11 @@ bool deck_model_buttons_from_json(const char *json_text, deck_button_t *out,
             out[parsed].title_size=size->valueint;
         }
         out[parsed].title_bold=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(title,"bold"));
+        const cJSON *face = cJSON_GetObjectItemCaseSensitive(title, "font");
+        out[parsed].title_dejavu = cJSON_IsString(face) && !strcmp(face->valuestring, "dejavu");
+        const cJSON *icon_size = cJSON_GetObjectItemCaseSensitive(title, "icon_size");
+        if (cJSON_IsNumber(icon_size) && icon_size->valueint >= 32 && icon_size->valueint <= 60)
+            out[parsed].icon_size = icon_size->valueint;
         {
             const cJSON *span = cJSON_GetObjectItemCaseSensitive(item, "span");
             out[parsed].span = 1;

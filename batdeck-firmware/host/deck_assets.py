@@ -53,10 +53,10 @@ def encode_frames(frames, durations):
 def media_artwork(raw):
     """Decode a bounded Windows thumbnail into one square panel image."""
     from PIL import Image, ImageOps
-    with Image.open(BytesIO(raw), formats=('PNG', 'JPEG', 'GIF', 'WEBP')) as image:
+    with Image.open(BytesIO(raw), formats=('PNG', 'JPEG', 'GIF', 'WEBP', 'BMP')) as image:
         if image.width * image.height > 16_000_000:
             return '', b''
-        frame = ImageOps.fit(ImageOps.grayscale(ImageOps.exif_transpose(image)), (SIZE, SIZE)).convert('RGBA')
+        frame = ImageOps.fit(ImageOps.exif_transpose(image).convert('RGBA'), (SIZE, SIZE), method=Image.Resampling.LANCZOS)
         blob = encode_frames([frame], [100])
     return 'im:' + hashlib.sha256(blob).hexdigest()[:12], blob
 
@@ -86,7 +86,7 @@ class Assets:
             with warnings.catch_warnings():
                 warnings.simplefilter('error', Image.DecompressionBombWarning)
                 # formats= keeps every other Pillow decoder (EPS, TGA, ...) away from a file the user drops in
-                with Image.open(BytesIO(raw), formats=('PNG', 'JPEG', 'GIF', 'WEBP')) as image:
+                with Image.open(BytesIO(raw), formats=('PNG', 'JPEG', 'GIF', 'WEBP', 'BMP')) as image:
                     if image.format not in ('PNG', 'JPEG', 'GIF', 'WEBP') or image.width * image.height > 16_000_000:
                         raise ValueError('Use PNG, JPEG, GIF or WebP, at most 16 megapixels')
                     count = getattr(image, 'n_frames', 1)

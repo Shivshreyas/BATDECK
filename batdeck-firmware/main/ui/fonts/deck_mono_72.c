@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 72 px
  * Bpp: 4
- * Opts: --font C:\Users\shivs\AppData\Local\Temp\batdeck-typefaces\mono.ttf -r 32,45-58 --size 72 --bpp 4 --format lvgl --no-compress -o main/ui/fonts/deck_mono_72.c
+ * Opts: --font source-fonts/mono.ttf -r 32,45-58 --size 72 --bpp 4 --format lvgl --no-compress -o main/ui/fonts/deck_mono_72.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

@@ -37,6 +37,8 @@ typedef struct {
     uint8_t title_size;                /* 0 uses legacy 16px */
     uint8_t title_position;            /* 0 bottom, 1 top, 2 middle, 3 hidden */
     bool title_bold;
+    bool title_dejavu;
+    uint8_t icon_size;                 /* 0 uses the existing icon scale */
     bool has_hold;                     /* the host has a long-press action: report holds, not clicks, past the hold time */
     bool has_double;                   /* the host has a double-press action: only drawn as a mark; the host tells taps apart */
     uint8_t style;                     /* DECK_STYLE_* bits: which of the colors below replace the defaults */

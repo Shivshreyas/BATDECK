@@ -510,11 +510,23 @@ function renderPages() {
   $('#page-list .page-chip.active')?.scrollIntoView({block:'nearest',inline:'nearest'});  // a long row of pages scrolls; keep the open one in view
 }
 const DEVICE={cols:4,cell:150,gap:17,x:19,y:17};
+function keyAppearance(button) {
+  return {...config?.key_appearance,...button?.title};
+}
+function styleAppearancePreview(icon,label,look) {
+  if(icon){
+    const px=look.icon_size||52;
+    icon.style.width=icon.style.height=px+'px';
+    icon.style.fontSize=px+'px';
+  }
+  label.style.fontFamily=look.font==='dejavu'?'DejaVu Sans, Arial, sans-serif':'Satoshi, Segoe UI, sans-serif';
+  label.style.fontSize=(look.size||16)+'px';
+  label.style.fontWeight=look.bold?'700':'400';
+}
 function tileGeometry(b) {
-  const title=b?.title||{},position=title.position||'bottom',size=title.size||16;
-  const px=title.bold&&size===16?20:size;
-  const labelTop=position==='top'?10:position==='middle'?Math.round((DEVICE.cell-px)/2):DEVICE.cell-px-17;
-  return {px,labelTop,hidden:position==='hidden',symbolTop:position==='top'};
+  const title=keyAppearance(b),position=title.position||'bottom',size=title.size||16;
+  const labelTop=position==='top'?10:position==='middle'?Math.round((DEVICE.cell-size)/2):DEVICE.cell-size-17;
+  return {labelTop,hidden:position==='hidden',symbolTop:position==='top'};
 }
 // The host cuts labels to 24 UTF-8 bytes without splitting a character; mirror it.
 const LABEL_BYTES=24;
@@ -593,8 +605,9 @@ function renderGrid() {
       }
       const label=text('span',resolveLabel(b.label),'key-label');
       const shows=b.span>1&&b.live?widgetText(b):null;if(shows)label.textContent=shows.label;
-      label.style.top=geometry.labelTop+'px';label.style.fontSize=geometry.px+'px';
-      if(b.title?.bold)label.style.fontWeight='700';label.hidden=geometry.hidden;tile.append(label);
+      label.style.top=geometry.labelTop+'px';
+      if(!shows)styleAppearancePreview(tile.querySelector('.key-symbol'),label,keyAppearance(b));
+      label.hidden=geometry.hidden;tile.append(label);
       tile.append(...gestureMarks(base));
       if(shows)tile.append(text('span',shows.sub||'','key-live'));
     }

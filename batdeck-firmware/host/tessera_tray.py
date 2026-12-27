@@ -25,7 +25,7 @@ if BACKEND == 'none':  # a desktop that shows no tray icons: no backend is tried
         del os.environ['PYSTRAY_BACKEND']
 else:
     import pystray  # noqa: E402
-from PIL import Image, ImageDraw
+from brand_icon import make_icon, STATE_COLORS
 
 from deck_control import (ROOT, Controller, autostart_enabled, firmware_installing, save_profiles, set_autostart, stop_editor,
                           startup_script_path)
@@ -45,7 +45,6 @@ STOPPED_PATH = ROOT / 'host/deck-stopped.local.json'  # Stop host in the termina
 RESTART_WAITS = (5, 15, 60, 300)  # seconds before each automatic restart of a host that died; the last repeats
 RESTART_RESET_SECONDS = 600  # a host that ran this long starts a new burst from the first wait
 BRIGHTNESS_LEVELS = (100, 80, 60, 40, 20)
-STATE_COLORS = {'connected': (53, 208, 127), 'waiting': (255, 183, 77), 'stopped': (255, 112, 112)}
 
 
 def tray_state(status: dict) -> str:
@@ -72,7 +71,7 @@ def version_text(status: dict) -> str:
     version_file = ROOT / 'VERSION'
     version = version_file.read_text(encoding='utf-8').strip() if version_file.is_file() else '?'
     firmware = status.get('device', {}).get('firmware')
-    return f'Tessera {version}' + (f' · panel {firmware}' if firmware else '')
+    return f'BATDECK {version}' + (f' · panel {firmware}' if firmware else '')
 
 
 def trouble_text(status: dict) -> str | None:
@@ -108,33 +107,6 @@ def write_command(command: dict, path: Path = COMMAND_PATH) -> None:
     temporary = Path(path).with_suffix('.tmp')
     temporary.write_text(json.dumps(command), encoding='utf-8')
     os.replace(temporary, path)
-
-
-_SWEEP = ((88, 224, 155), (83, 216, 190), (77, 208, 225), (128, 172, 240), (179, 136, 255))
-STATUS_TILE = 2  # the top-right tile of the 3x3 mosaic shows the host status
-TILE_COLORS = tuple(None if index == STATUS_TILE else _SWEEP[index // 3 + index % 3] for index in range(9))
-
-
-def icon_tiles(size: int) -> list[tuple[int, int, int]]:
-    """Top-left corner and edge length of the nine mosaic tiles for an icon of this size."""
-    inset = 1
-    gap = max(1, round(size * 0.06))
-    tile = (size - 2 * inset - 2 * gap) // 3
-    start = (size - (3 * tile + 2 * gap)) // 2
-    return [(start + col * (tile + gap), start + row * (tile + gap), tile) for row in range(3) for col in range(3)]
-
-
-def make_icon(state: str, size: int = 64) -> Image.Image:
-    """The Tessera mark: a 3x3 mosaic on the brand gradient; the top-right tile shows the host status.
-
-    Bold shapes only, so it stays readable when Windows scales it down to 16 px.
-    """
-    image = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    for color, (x, y, tile) in zip(TILE_COLORS, icon_tiles(size), strict=False):
-        draw.rounded_rectangle((x, y, x + tile - 1, y + tile - 1), radius=max(1, tile // 4),
-                               fill=(color or STATE_COLORS[state]) + (255,))
-    return image
 
 
 def set_brightness(level: int, path: Path = PROFILES_PATH) -> None:
@@ -187,7 +159,7 @@ class TrayApp:
         self.running_since = None  # since when the host has been seen running (monotonic)
         self.asked_autostart = not autostart_question_open()  # the question waits for the first panel connection
         icon_class = load('tray').no_icon(pystray.Icon) if BACKEND == 'none' else pystray.Icon
-        self.icon = icon_class('tessera', make_icon('stopped'), 'Tessera', menu=pystray.Menu(self.menu_items))
+        self.icon = icon_class('tessera', make_icon('stopped'), 'BATDECK', menu=pystray.Menu(self.menu_items))
         load('tray').prepare(self.icon, pystray.Menu.SEPARATOR)
 
     # --- actions (all run off the UI thread) ---------------------------------
@@ -198,7 +170,7 @@ class TrayApp:
         try:
             work(*args)
         except Exception as exc:  # surfaced as a tray notification, never a crash
-            self.icon.notify(str(exc)[:200], 'Tessera')
+            self.icon.notify(str(exc)[:200], 'BATDECK')
 
     def open_editor(self, *_):
         now = time.monotonic()
@@ -224,7 +196,7 @@ class TrayApp:
         self.background(work)
 
     def warn(self, message):
-        self.icon.notify(str(message)[:200], 'Tessera')
+        self.icon.notify(str(message)[:200], 'BATDECK')
 
     def start_host(self, *_):
         self.user_stopped = False
@@ -253,7 +225,7 @@ class TrayApp:
     def toggle_notifications(self, *_):
         self.background(lambda: set_notifications(not notifications_enabled()))
 
-    def tell(self, message, title='Tessera'):
+    def tell(self, message, title='BATDECK'):
         """A notice the user did not click for: kept quiet when notifications are off. Answers to a click use notify."""
         if notifications_enabled():
             self.icon.notify(message, title)
@@ -263,14 +235,14 @@ class TrayApp:
         if LOG_PATH.is_file():
             open_path(LOG_PATH)  # the user's own log in their text editor
         else:
-            self.icon.notify('There is no host log yet. It is written once the host has run.', 'Tessera')
+            self.icon.notify('There is no host log yet. It is written once the host has run.', 'BATDECK')
 
     def show_problems(self, *_):
         """The last failures from the log in a small text file, so a user need not read the whole log."""
         import diagnostics
         problems = diagnostics.recent_problems(LOG_PATH)
         if not problems:
-            self.icon.notify('No problems in the host log.', 'Tessera')
+            self.icon.notify('No problems in the host log.', 'BATDECK')
             return
         PROBLEMS_PATH.write_text('Recent problems in the Tessera host log (newest last)\n\n' + '\n'.join(problems) + '\n',
                                  encoding='utf-8')
@@ -284,7 +256,7 @@ class TrayApp:
                 subprocess.Popen(['explorer', '/select,', str(path)])  # noqa: S603,S607
             else:
                 open_path(path.parent)
-            self.icon.notify(f'Saved {path.name}. User names and credentials are left out.', 'Tessera')
+            self.icon.notify(f'Saved {path.name}. User names and credentials are left out.', 'BATDECK')
         self.background(work)
 
     def open_data_folder(self, *_):
@@ -299,7 +271,7 @@ class TrayApp:
                 how = f"You have {current}. Get the new version from the Releases page on GitHub."
                 self.icon.notify((how + '\n' + (release.get('notes') or '')).strip()[:250], f"Update available: {release['latest']}")
             else:
-                self.icon.notify(f'Tessera {current} is the newest version.', 'Tessera')
+                self.icon.notify(f'Tessera {current} is the newest version.', 'BATDECK')
         self.background(work)
 
     def ask_about_autostart(self):
@@ -322,7 +294,7 @@ class TrayApp:
             question = f'Start with Windows starts Tessera from another folder. Start this copy instead?\n\n{ROOT}'
         else:
             question = 'Start Tessera when you sign in to Windows?\n\nThe panel then works after every restart.'
-        if load('dialogs').ask_yes_no(question + '\n\nYou can change this later in the tray menu: Start with Windows.', 'Tessera'):
+        if load('dialogs').ask_yes_no(question + '\n\nYou can change this later in the tray menu: Start with Windows.', 'BATDECK'):
             set_autostart(True)
 
     def quit(self, *_):
@@ -390,7 +362,7 @@ class TrayApp:
     def refresh(self):
         self.status = self.controller.status()
         state = tray_state(self.status)
-        self.icon.title = f'Tessera — {status_text(self.status)}'[:120]  # Windows allows 127 characters in a tooltip
+        self.icon.title = f'BATDECK — {status_text(self.status)}'[:120]  # Windows allows 127 characters in a tooltip
         shown = (status_text(self.status), bool(self.status.get('running')), self.status.get('device', {}).get('profile'),
                  PROFILES_PATH.stat().st_mtime_ns if PROFILES_PATH.exists() else 0, firmware_installing())
         if shown != self.menu_shows:  # the menu is built once; without this it keeps the old status and ticks
@@ -409,12 +381,12 @@ class TrayApp:
             if state == 'connected' and not self.asked_autostart:
                 # the first connection ever: say what comes next, then ask about autostart now that it works
                 self.asked_autostart = True
-                self.tell('Panel connected. Open the editor to set up your keys.', 'Tessera')
+                self.tell('Panel connected. Open the editor to set up your keys.', 'BATDECK')
                 self.background(self.ask_about_autostart)
             elif previous == 'connected':
-                self.tell('The panel was disconnected.', 'Tessera')
+                self.tell('The panel was disconnected.', 'BATDECK')
             elif previous and state == 'connected':
-                self.tell('The panel is connected.', 'Tessera')
+                self.tell('The panel is connected.', 'BATDECK')
 
     def watch_host(self, running, now):
         """Start a host again that died without the user pressing Stop: after 5 s, 15 s, 60 s, then every 5 min.
@@ -434,7 +406,7 @@ class TrayApp:
             return
         if self.restart_at is None:
             if self.restarts == 0:
-                self.tell('The host stopped unexpectedly. Tessera starts it again in a moment.', 'Tessera')
+                self.tell('The host stopped unexpectedly. Tessera starts it again in a moment.', 'BATDECK')
             self.restart_at = now + RESTART_WAITS[min(self.restarts, len(RESTART_WAITS) - 1)]
         elif now >= self.restart_at:
             self.restarts += 1
@@ -461,7 +433,7 @@ class TrayApp:
         if self.trouble is None or self.trouble[0] != text:
             self.trouble = (text, now, False)
         elif not self.trouble[2] and now - self.trouble[1] >= TROUBLE_SECONDS:
-            self.tell(text, 'Tessera')
+            self.tell(text, 'BATDECK')
             self.trouble = (text, self.trouble[1], True)
 
     def show_notices(self, notices):
@@ -471,7 +443,7 @@ class TrayApp:
             return
         for item in notices:
             if isinstance(item.get('id'), int) and item['id'] > self.last_notice:
-                self.tell(str(item.get('message', '')), str(item.get('title', 'Tessera')))
+                self.tell(str(item.get('message', '')), str(item.get('title', 'BATDECK')))
         self.last_notice = max([self.last_notice, *ids])
 
     def poll(self):

@@ -39,7 +39,7 @@ import plugins
 import updates
 from host_runtime import InstanceLock
 from action_preview import preview
-from import_review import export_left_out, redact_secrets, review, strip_executable
+from import_review import iter_actions, export_left_out, redact_secrets, review, strip_executable
 
 WEB = Path(__file__).with_name('editor')
 
@@ -386,6 +386,9 @@ class Editor:
         if not isinstance(path, str) or mode not in ('app', 'full') or type(force) is not bool:
             raise ValueError('Choose a firmware package and an install mode')
         package = firmware_update.load_package(Path(path), SUPPORTED_PROTOCOLS)
+        if package.board == firmware_update.WAVESHARE_BOARD and mode != 'app':
+            # Reject before stopping the running host or starting a worker.
+            raise firmware_update.InstallError(firmware_update.WAVESHARE_OTA_ONLY)
         if not self.firmware_lock.acquire(blocking=False):
             raise ValueError('A firmware installation is already running')
         self.firmware_job = {'state': 'running', 'stage': 'checking', 'percent': 0, 'version': package.version}
@@ -764,7 +767,27 @@ class Editor:
             return {'job': dict(self.firmware_job)}
         if command == 'review':
             config = validate_config(data.get('config') or {})
-            return {'findings': review(config)}
+            result = {'findings': review(config)}
+            if data.get('check_apps') is True:
+                installed = {item['target'].casefold() for item in self.programs()['programs']}
+                checked = {}
+                missing = []
+                for where, owner, key, _ in iter_actions(config):
+                    for action in owner[key]:
+                        if action.get('type') != 'open':
+                            continue
+                        target = action['target']
+                        if target not in checked:
+                            if len(checked) >= 100:
+                                continue
+                            if target.lower().startswith('shell:appsfolder\\'):
+                                checked[target] = target.casefold() in installed
+                            else:
+                                checked[target] = preview([action], {})['steps'][0]['ok']
+                        if not checked[target] and len(missing) < 30:
+                            missing.append({'where': where, 'target': target[:160]})
+                result['missing_apps'] = missing
+            return result
         if command == 'sanitize':
             return {'config': strip_executable(validate_config(data.get('config') or {}))}
         if command in ('activate', 'run-key'):
@@ -950,7 +973,8 @@ def make_server(editor, port=0, token=None):
                         config = editor.read()['config']
                         shared, secrets_used = redact_secrets(config)
                         return self.json(dict(shared, assets=editor.assets.export(config), redacted=secrets_used,
-                                              left_out=export_left_out(config)))
+                                              left_out=export_left_out(config),
+                                              portable_preferences=editor.command('editor-theme', {})))
                     if self.path == '/api/processes':
                         import psutil
                         names = set()

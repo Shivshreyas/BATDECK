@@ -1,0 +1,24 @@
+# Keep local working artifacts outside this wrapper repository.
+.DS_Store
+Thumbs.db
+*.local.json
+*.local.lock
+*.local.log*
+*.tmp
+*.log
+*.pyc
+__pycache__/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+.codex/
+.superdesign/
+.codex-attachments/
+BATDECK-*-PreFlash-Backup-*/
+BATDECK-*-Backup-*/
+factory-backup/
+firmware-backups/
+toolchain_backup/
+scratch/

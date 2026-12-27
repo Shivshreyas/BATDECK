@@ -582,6 +582,18 @@ class HostTests(HostCase):
         missing = gauge_state({'key': 'gpu_temp', 'max': 100}, raw, '#35D07F')
         self.assertEqual(missing, {'p': 0, 't': '--', 'color': MISSING_COLOR})
 
+    def test_key_appearance_defaults_and_shortcut_overrides_reach_the_panel(self):
+        daemon = self.daemon()
+        daemon.config['key_appearance'] = {'font': 'dejavu', 'size': 24, 'bold': True, 'icon_size': 56}
+        button = daemon.config['profiles']['main']['pages']['main'][0]
+        button['title'] = {'bold': False, 'icon_size': 40}
+        deck.validate_config(daemon.config)
+        self.assertEqual(daemon.current_buttons()[0]['title'],
+                         {'font': 'dejavu', 'size': 24, 'bold': False, 'icon_size': 40})
+        button['title']['icon_size'] = 100
+        with self.assertRaises(ValueError):
+            deck.validate_config(daemon.config)
+
     def test_gauge_buttons_reach_the_panel_with_live_values_and_validate(self):
         daemon = self.daemon()
         daemon.stats.raw = {'cpu_load': 42.0}
@@ -623,20 +635,29 @@ class HostTests(HostCase):
             self.assertEqual(json.loads(profiles.read_text(encoding='utf-8'))['display']['brightness'], 40)
 
     @unittest.skipIf(importlib.util.find_spec('pystray') is None, 'pystray is not installed')
-    def test_tray_icon_is_a_nine_tile_mosaic_whose_top_right_tile_shows_the_status(self):
+    def test_batdeck_icon_has_monogram_and_independent_state_badge(self):
         import tessera_tray as tray
-        for size in (16, 20, 24, 32, 48, 64):
-            tiles = tray.icon_tiles(size)
-            self.assertEqual(len(tiles), 9)
-            self.assertTrue(all(edge >= 3 for _x, _y, edge in tiles), f'tiles too small at {size}px')
-            self.assertTrue(all(x >= 1 and y >= 1 and x + edge <= size - 1 and y + edge <= size - 1
-                                for x, y, edge in tiles), f'tiles leave the icon at {size}px')
-            for state, color in tray.STATE_COLORS.items():
-                icon = tray.make_icon(state, size)
-                self.assertEqual(icon.size, (size, size))
-                centers = [icon.getpixel((x + edge // 2, y + edge // 2))[:3] for x, y, edge in tiles]
-                expected = [color if tile is None else tile for tile in tray.TILE_COLORS]
-                self.assertEqual(centers, expected, f'{state} at {size}px')
+        import brand_icon
+        from PIL import Image
+        def distance(a, b):
+            return sum(abs(x-y) for x,y in zip(a,b))
+        for size in brand_icon.ICON_SIZES:
+            plain = brand_icon.make_icon(None, size)
+            centers = [(int(x*size/128),int(y*size/128)) for x,y in [(36,64),(79,42),(79,86)]]
+            self.assertEqual(plain.size,(size,size))
+            for x,y in centers:
+                self.assertLess(distance(plain.getpixel((x,y))[:3],brand_icon.INK[:3]),40)
+            for state,color in tray.STATE_COLORS.items():
+                icon=tray.make_icon(state,size)
+                self.assertEqual(icon.size,(size,size))
+                x=y=int(113*size/128)
+                pixels=[icon.getpixel((i,j))[:3] for i in range(max(0,x-1),min(size,x+2))
+                        for j in range(max(0,y-1),min(size,y+2))]
+                self.assertLess(min(distance(pixel,color) for pixel in pixels),65)
+                for x,y in centers:
+                    self.assertLess(distance(icon.getpixel((x,y))[:3],plain.getpixel((x,y))[:3]),15)
+        ico=Image.open(ROOT/'host/tessera.ico')
+        self.assertEqual(ico.ico.sizes(), {(size,size) for size in brand_icon.ICON_SIZES})
 
 
 if __name__ == '__main__':

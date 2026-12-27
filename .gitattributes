@@ -1,0 +1,4 @@
+# Preserve exact printable mesh/export bytes and avoid enormous text diffs.
+*.stl binary
+*.3mf binary
+*.scad text eol=lf

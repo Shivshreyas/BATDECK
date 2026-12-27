@@ -121,6 +121,33 @@ class PanelSerial:
                     return
         raise DeviceRejected(f'{self.ser.port} did not identify itself as a Tessera panel', 'silent')
 
+    def probe_view(self, timeout=.8):
+        """Read the physical BATDECK view before the daemon's serial reader starts.
+        Older firmware may not support the diagnostic; this must not reject the device."""
+        if self.info.get('boardId') != 'batdeck-p4-waveshare43':
+            return None
+        self.send_line('FQ_UI_STATUS')
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            lines = self.read_lines()
+            for index, line in enumerate(lines):
+                if not line.startswith('FQ_UI_STATUS '):
+                    continue
+                try:
+                    message = json.loads(line[len('FQ_UI_STATUS '):])
+                    status = json.loads(message['labels'])
+                    if message.get('screen') != 0 or not isinstance(status, dict):
+                        return None
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    return None
+                # The ordinary reader has not started yet. Any event after the
+                # status snapshot belongs to the new session; pass it through.
+                pending = lines[index + 1:]
+                if pending:
+                    self.rx[:0] = ('\n'.join(pending) + '\n').encode('utf-8')
+                return status
+        return None
+
     def resets_on_open(self):
         return RESETS_ON_OPEN and str(getattr(getattr(self, 'ser', None), 'port', '')).startswith('/dev/')
 
@@ -247,9 +274,12 @@ class PanelSerial:
         self.asset_done.clear()  # the panel says nothing more until the next window is sent
         self.asset_reply = ''
 
-    def push_assets(self, buttons, assets, *, transient=None):
-        shown = sorted({b.get('icon', '') for b in buttons if b.get('icon', '').startswith('im:')})
-        for name in shown:
+    def push_assets(self, buttons, assets, *, transient=None, protected=(), should_yield=None):
+        names = sorted({b.get('icon', '') for b in buttons if b.get('icon', '').startswith('im:')})
+        shown = set(names) | set(protected)
+        for name in names:
+            if should_yield and should_yield():
+                return False
             if name in self.assets_sent:
                 self.assets_sent.move_to_end(name)
                 continue
@@ -260,13 +290,22 @@ class PanelSerial:
                 if self.supports_image_ack():
                     # As for firmware updates, the panel answers every IMG_WINDOW bytes and the host waits for it,
                     # so the 8 KB receive buffer cannot overrun and no pauses are needed.
-                    self.send_line(f'AD_IMG_BEGIN {name} {len(raw)} {zlib.crc32(raw)} ack')
-                    for offset in range(0, len(raw), IMG_CHUNK):
-                        self.send_line(f'AD_IMG_DATA {offset} ' + raw[offset:offset + IMG_CHUNK].hex())
+                    waveshare = getattr(self, 'info', {}).get('boardId') == 'batdeck-p4-waveshare43'
+                    chunk = 256 if waveshare else IMG_CHUNK
+                    separator = '\n' if waveshare else ''
+                    self.send_line(f'{separator}AD_IMG_BEGIN {name} {len(raw)} {zlib.crc32(raw)} ack')
+                    for offset in range(0, len(raw), chunk):
+                        self.send_line(f'AD_IMG_DATA {offset} ' + raw[offset:offset + chunk].hex())
                         time.sleep(0.02)
-                        done = min(len(raw), offset + IMG_CHUNK)
+                        done = min(len(raw), offset + chunk)
                         if done % IMG_WINDOW == 0 or done == len(raw):
                             self._image_answer(f'AD_IMG_DATA OK {done}', 'the image data')
+                            if done < len(raw) and should_yield and should_yield():
+                                # Incomplete END discards the staged bytes; wait for INVALID
+                                # before allowing the next transaction onto the link.
+                                self.send_line('AD_IMG_END')
+                                self._image_answer('AD_IMG_END INVALID', 'cancelled image')
+                                return False
                 else:
                     self.send_line(f'AD_IMG_BEGIN {name} {len(raw)} {zlib.crc32(raw)}')
                     # USB Serial/JTAG accepts large writes, but the firmware task
@@ -288,3 +327,4 @@ class PanelSerial:
                 if oldest is None:
                     break
                 del self.assets_sent[oldest]
+        return True

@@ -203,6 +203,25 @@ int main(int argc, char** argv) {
     if (getenv("BATDECK_CLASSIC_LAYOUT")) ui_restore_layout(1);
     ui_init();
 
+    if (getenv("BATDECK_BOOT_CAPTURE")) {
+        const char* theme=getenv("BATDECK_BOOT_THEME");
+        if(theme)ui_restore_key_theme(atoi(theme));
+        ui_set_firmware_version("1.2.5");
+        auto* previous=lv_screen_active();
+        ui_boot_start();
+        // Force the real LVGL flush, then check the timer's early and completed handoffs.
+        lv_timer_handler();lv_refr_now(nullptr);
+        auto* splash=lv_screen_active();
+        if(splash==previous) {fprintf(stderr,"boot not visible\n");return 3;}
+        save_frame(argv[1]);
+        for(int i=0;i<6;++i){tick+=100;lv_tick_inc(100);lv_timer_handler();}
+        if(lv_screen_active()!=splash) {fprintf(stderr,"early handoff\n");return 4;}
+        tick+=75;lv_tick_inc(75);lv_timer_handler();lv_refr_now(nullptr);
+        // Boot must be gone, regardless of which ready/offline screen wins.
+        if(lv_screen_active()==splash||lv_screen_active()==nullptr) return 5;
+        save_frame(std::string(argv[1])+".after.ppm");
+        printf("Boot captured and handed off after 675ms\n");return 0;
+    }
     std::ifstream manifest(argv[1]);
     std::string line;
     int failures = 0;

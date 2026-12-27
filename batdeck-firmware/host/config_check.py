@@ -347,10 +347,18 @@ def _check_button(button, pages, profiles):
     timer_bind = isinstance(bind, str) and bind.startswith('timer-running:') and LIVE_NAME.fullmatch(bind[14:])
     if 'bind' in button and ((bind not in FLAG_SOURCES and not timer_bind) or len(states) < 2):
         raise ValueError(f'bind must be one of {", ".join(FLAG_SOURCES)} or timer-running:NAME, and needs two states')
-    title = button.get('title', {})
-    if (not isinstance(title, dict) or title.get('size', 16) not in (16, 20, 24, 28)
-            or title.get('position', 'bottom') not in ('top', 'middle', 'bottom', 'hidden')):
-        raise ValueError('Invalid text setting')
+    _check_key_appearance(button.get('title', {}))
+    if button.get('title', {}).get('position', 'bottom') not in ('top', 'middle', 'bottom', 'hidden'):
+        raise ValueError('Invalid text position')
+
+
+def _check_key_appearance(look):
+    if (not isinstance(look, dict) or look.get('size', 16) not in (16, 20, 24, 28)
+            or look.get('font', 'satoshi') not in ('satoshi', 'dejavu')
+            or type(look.get('bold', False)) is not bool
+            or type(look.get('icon_size', 52)) is not int
+            or not 32 <= look.get('icon_size', 52) <= 60):
+        raise ValueError('Invalid key appearance setting')
 
 
 def _check_button_list(name, buttons, pages, profiles):
@@ -526,6 +534,7 @@ def _validate_config(config):
         check_ambient(config['ambient'])
     if 'calendar' in config:
         calendar_feed.check_settings(config['calendar'])
+    _check_key_appearance(config.get('key_appearance', {}))
     theme = config.get('theme', {})
     if not isinstance(theme, dict) or set(theme) - {'bg', 'text_color', 'border'}:
         raise ValueError('theme may only set bg, text_color and border')
