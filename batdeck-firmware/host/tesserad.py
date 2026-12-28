@@ -161,6 +161,8 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         self.page_asset_pending = {}
         self.page_asset_sent_at = {}
         self.page_asset_epoch = 0
+        self.page_prefetch_scope = None
+        self.page_prefetch_pending = {}
         self.boot_probe_at = time.monotonic()
         # Labels of the last two acknowledged pushes of the shown page: a press
         # carries the label the panel showed, which a dynamic label may have
@@ -438,6 +440,8 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
             self.page_asset_panel = panel
             self.page_asset_pending.clear()
             self.page_asset_sent_at.clear()
+            self.page_prefetch_scope = None
+            self.page_prefetch_pending.clear()
         targets = {b.get('icon', '') for b in buttons if b.get('icon', '').startswith('im:')}
         self.page_asset_targets = targets
         for name in sorted(targets):
@@ -446,28 +450,89 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
         self.page_asset_pending = {name: self.page_asset_pending.get(name, 0.0)
                                    for name in sorted(targets) if name not in panel.assets_sent}
 
+    def adjacent_icon_prefetch(self, panel, now):
+        """Only existing raster assets from nearby page definitions, never resolve
+        an action or change the actual profile/page. Keep warm lookahead small."""
+        scope = (self.profile, self.page, self.panel_view, id(self.config))
+        if scope != self.page_prefetch_scope:
+            self.page_prefetch_scope = scope
+            self.page_prefetch_pending = {}
+            pages = self.config['profiles'][self.profile]['pages']
+            sequence = self.panel_page_sequence()
+            current = ('view', 'dashboard') if self.panel_view == 4 else ('page', self.page)
+            if current not in sequence:
+                return None
+            at = sequence.index(current)
+            for delta in (1, -1, 2, -2):
+                kind, name = sequence[(at + delta) % len(sequence)]
+                if kind != 'page':
+                    continue
+                for button in pages[name]:
+                    # Don't call resolve_icon on another page. Explicit imported or
+                    # generated image IDs already assigned by the editor are enough.
+                    for entry in (button, *button.get('states', [])):
+                        icon = entry.get('icon', '')
+                        if isinstance(icon, str) and icon.startswith('im:'):
+                            self.page_prefetch_pending.setdefault(icon, 0.0)
+        # A prefetch must not evict any visible or cached image. Leave most of
+        # the panel's cache for active layouts and dashboard artwork.
+        if type(panel.cache_bytes) is not int:
+            return None
+        budget = min(1024 * 1024, panel.cache_bytes // 4)
+        used = sum(panel.assets_sent.values())
+        for name, retry in self.page_prefetch_pending.items():
+            if name in self.page_asset_targets or name in panel.assets_sent or now < retry:
+                continue
+            try:
+                raw = self.assets.read(name)
+                if len(raw) < 7 or raw[:4] != b'ADI1' or not (1 <= raw[4] <= 72 and 1 <= raw[5] <= 72 and 1 <= raw[6] <= 12):
+                    raise ValueError('Invalid cached image header')
+            except (OSError, ValueError):
+                self.page_prefetch_pending[name] = now + 60
+                continue
+            if used + raw[4] * raw[5] * 4 * raw[6] > budget:
+                self.page_prefetch_pending[name] = now + 60
+                continue
+            return name, raw
+        return None
+
     def pump_page_icons(self):
         """Send one visible icon only when interactive jobs can run first."""
         panel = self.panel
         if (panel is None or panel is not self.page_asset_panel or self.connection_failed.is_set()
-                or self.stop.is_set() or self.screen_capture is not None or self.panel_view not in (None, 0)
+                or self.stop.is_set() or self.screen_capture is not None or self.panel_view not in (None, 0, 4)
                 or not self.jobs.empty()):
             return
         now = time.monotonic()
-        name = next((name for name, retry in self.page_asset_pending.items() if now >= retry), None)
-        if name is None:
+        idle = now - self.last_activity >= 1.0
+        # On Home the first shortcuts layout is already loaded but invisible.
+        # Warm it only during idle, not while the user is navigating.
+        if self.panel_view == 4 and not idle:
             return
+        name = next((name for name, retry in self.page_asset_pending.items() if now >= retry), None)
+        transient = None
+        pending = self.page_asset_pending
+        if name is None:
+            if not idle:
+                return
+            extra = self.adjacent_icon_prefetch(panel, now)
+            if extra is None:
+                return
+            name, raw = extra
+            transient = {name: raw}
+            pending = self.page_prefetch_pending
         epoch = self.page_asset_epoch
+        start_view = self.panel_view
         try:
-            done = panel.push_assets([{'icon': name}], self.assets, protected=self.page_asset_targets,
+            done = panel.push_assets([{'icon': name}], self.assets, protected=self.page_asset_targets, transient=transient,
                                      should_yield=lambda: self.page_asset_epoch != epoch or self.panel is not panel
-                                     or self.panel_view not in (None, 0) or self.stop.is_set())
+                                     or self.panel_view != start_view or self.stop.is_set())
         except (OSError, ValueError, TimeoutError) as exc:
             self.log(f'Shortcut icon unavailable: {exc}')
-            self.page_asset_pending[name] = now + 60
+            pending[name] = now + 60
         else:
             if done is not False:
-                self.page_asset_pending.pop(name, None)
+                pending.pop(name, None)
                 self.page_asset_sent_at[name] = time.monotonic()
 
     def push_page(self, force=False):

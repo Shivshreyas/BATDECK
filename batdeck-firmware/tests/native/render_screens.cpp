@@ -203,6 +203,66 @@ int main(int argc, char** argv) {
     if (getenv("BATDECK_CLASSIC_LAYOUT")) ui_restore_layout(1);
     ui_init();
 
+    if (getenv("BATDECK_SLIDE_TEST")) {
+        // Actual LVGL object tree: both complete RGB565 content images must
+        // exist and move in opposite positions, then disappear on completion.
+        auto frame = [](int ms) { tick+=ms; deck_model_note_host(); lv_timer_handler(); lv_refr_now(nullptr); };
+        auto overlay = [&]() -> lv_obj_t* {
+            auto* root=lv_screen_active();
+            for(uint32_t i=0;i<lv_obj_get_child_count(root);++i){
+                auto* view=lv_obj_get_child(root,i);
+                if(lv_obj_is_hidden(view))continue;
+                for(uint32_t j=0;j<lv_obj_get_child_count(view);++j){
+                    auto* child=lv_obj_get_child(view,j);
+                    if(lv_obj_get_height(child)!=height||lv_obj_get_child_count(child)<1||lv_obj_get_child_count(child)>2)continue;
+                    auto* old=lv_obj_get_child(child,0);auto* next=lv_obj_get_child(child,1);
+                    if(lv_obj_check_type(old,&lv_image_class)&&(!next||lv_obj_check_type(next,&lv_image_class)))return child;
+                }
+            }
+            return nullptr;
+        };
+        ui_set_page_position(0,6);
+        for(int i=0;i<10;++i)frame(40);
+        struct Step{int view,pos,direction;};
+        const Step steps[]={{0,1,1},{0,2,1},{2,5,1},{4,0,1},{2,5,-1},{0,1,-1},{4,0,-1}};
+        for(const auto &step:steps){
+            ui_set_page_position(step.pos,6);
+            deck_model_request_view(step.view);
+            frame(40);frame(80);
+            auto* slide=overlay();
+            if(!slide||lv_obj_get_child_count(slide)!=2){fprintf(stderr,"missing full slide to view=%d page=%d\n",step.view,step.pos);return 31;}
+            auto* old=lv_obj_get_child(slide,0);auto* next=lv_obj_get_child(slide,1);
+            int oy=lv_obj_get_y(old),ny=lv_obj_get_y(next);
+            if((ny-oy)!=step.direction*height||oy*step.direction>=0||ny*step.direction<=0){
+                fprintf(stderr,"incorrect slide: view=%d page=%d old=%d new=%d\n",step.view,step.pos,oy,ny);return 32;
+            }
+            printf("slide view=%d page=%d old=%d new=%d\n",step.view,step.pos,oy,ny);
+            for(int i=0;i<8;++i)frame(40);
+            if(overlay()){fprintf(stderr,"slide overlay did not release\n");return 33;}
+        }
+        // A physical swipe, then deliberately split the layout and page-position
+        // messages across render ticks, as happens on a busy serial connection.
+        ui_set_page_position(1,6);deck_model_request_view(0);
+        for(int i=0;i<9;++i)frame(40);
+        char line[256];while(deck_model_take_line(line,sizeof(line))){}
+        touching=true;
+        for(int i=0;i<=8;++i){touch_at={360,340-i*25};frame(20);}
+        touching=false;frame(20);frame(40);
+        bool nav=false;while(deck_model_take_line(line,sizeof(line)))if(strstr(line,"\"do\":\"next\""))nav=true;
+        if(!nav){fprintf(stderr,"synthetic swipe failed to dispatch navigation\n");return 34;}
+        if(!show(R"({"buttons":[{"id":1,"label":"Different tile","icon":"lc:e13d"}]})","main","system",false))return 35;
+        frame(40);
+        auto* held=overlay();
+        if(!held||lv_obj_get_child_count(held)!=1){fprintf(stderr,"old page not held before position\n");return 36;}
+        ui_set_page_position(2,6);frame(40);frame(80);
+        auto* slide=overlay();
+        if(!slide||lv_obj_get_child_count(slide)!=2){fprintf(stderr,"held frame never became slide\n");return 37;}
+        for(int i=0;i<8;++i)frame(40);
+        if(overlay())return 38;
+        puts("7 full-content animations and delayed-packet hold verified");
+        return 0;
+    }
+
     if (getenv("BATDECK_BOOT_CAPTURE")) {
         const char* theme=getenv("BATDECK_BOOT_THEME");
         if(theme)ui_restore_key_theme(atoi(theme));

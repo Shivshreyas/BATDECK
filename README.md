@@ -34,6 +34,13 @@ BATDECK takes the original [Tessera](https://github.com/catorendal-a11y/tessera-
 
 <sub>All four screen images are 800×480 captures of the actual LVGL firmware rendered on the native test harness. Names, playback and sensor readings are demonstration values.</sub>
 
+### New in v1.3.1
+
+- Consistent full-page vertical slides across the dashboard, shortcut pages and audio mixer, in both directions.
+- Keep the outgoing shortcut frame visible when the layout arrives before its page-position message; no intermediate grid flash.
+- Preload nearby raster shortcut icons during idle time, with a bounded cache budget and interruptible uploads.
+- Verified seven physical page transitions without a reboot or meaningful PSRAM loss, both layout modes in the native simulator, and 39 focused regression tests.
+
 ### New in v1.3.0
 
 - Faster, capability-negotiated USB layout transfer with the original paced protocol as a fallback.

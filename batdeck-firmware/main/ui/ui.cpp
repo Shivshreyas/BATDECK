@@ -118,7 +118,9 @@ lv_obj_t *page_slide_overlay=nullptr;
 lv_draw_buf_t *page_slide_pending=nullptr,*page_slide_old=nullptr,*page_slide_new=nullptr;
 lv_obj_t *page_slide_old_image=nullptr,*page_slide_new_image=nullptr;
 uint32_t page_slide_pending_at=0;
-int page_slide_direction=1,page_slide_height=0;
+int page_slide_direction=1,page_slide_height=0,page_slide_pending_view=-1;
+int page_slide_hint=0;
+uint32_t page_slide_hint_at=0;
 #endif
 void cancel_page_slide();
 lv_obj_t *dashboard_controls[12]{};
@@ -247,24 +249,40 @@ void page_slide_move(void *,int32_t y) {
 }
 void cancel_page_slide() {
     if(page_slide_overlay)lv_anim_delete(page_slide_overlay,page_slide_move);
-    page_slide_release();free_page_snapshot(page_slide_pending);
+    page_slide_release();free_page_snapshot(page_slide_pending);page_slide_pending_view=-1;
 }
-lv_draw_buf_t *take_page_snapshot() {
-    if(!command_screen()||!views[ViewKeys])return nullptr;
-    auto *snap=lv_snapshot_take(views[ViewKeys],LV_COLOR_FORMAT_RGB565);
-    if(snap&&(snap->header.w!=lv_obj_get_width(views[ViewKeys])||snap->header.h!=lv_obj_get_height(views[ViewKeys])))free_page_snapshot(snap);
+bool can_page_slide() {
+    return command_screen()&&screen&&lv_screen_active()==screen&&desk.linked&&
+        deck_model_screen()==DECK_SCREEN_DECK&&!deck_model_dimmed()&&!deck_model_locked()&&!quick_settings&&!about;
+}
+lv_draw_buf_t *take_page_snapshot(int index) {
+    if(!can_page_slide()||index<0||index>=ViewCount||!views[index])return nullptr;
+    lv_obj_update_layout(views[index]);
+    auto *snap=lv_snapshot_take(views[index],LV_COLOR_FORMAT_RGB565);
+    if(snap&&(snap->header.w!=lv_obj_get_width(views[index])||snap->header.h!=lv_obj_get_height(views[index])))free_page_snapshot(snap);
     return snap;
 }
-void remember_page_for_slide() {
-    cancel_page_slide();page_slide_pending=take_page_snapshot();page_slide_pending_at=millis();
+void remember_page_for_slide(int index) {
+    cancel_page_slide();page_slide_pending=take_page_snapshot(index);
+    page_slide_pending_view=page_slide_pending?index:-1;page_slide_pending_at=millis();
 }
-bool start_page_slide(int direction) {
+void hold_outgoing_frame(int index) {
+    if(!page_slide_pending||page_slide_overlay)return;
+    // AD_CFG_END and AD_PAGE_POS are separate messages. Keep the old frame
+    // visible while a physical swipe waits for its destination position.
+    page_slide_overlay=box(views[index],0,0,page_slide_pending->header.w,page_slide_pending->header.h,0,current_theme().background);
+    lv_obj_set_style_bg_opa(page_slide_overlay,LV_OPA_COVER,0);lv_obj_set_clickable(page_slide_overlay,true);
+    lv_obj_add_event_cb(page_slide_overlay,[](lv_event_t *){if(auto *i=lv_indev_active())lv_indev_wait_release(i);},LV_EVENT_PRESSED,nullptr);
+    auto *image=lv_image_create(page_slide_overlay);lv_image_set_src(image,page_slide_pending);lv_obj_set_pos(image,0,0);lv_obj_set_clickable(image,false);
+}
+bool start_page_slide(int index,int direction) {
     if(!page_slide_pending)return false;
-    page_slide_old=page_slide_pending;page_slide_pending=nullptr;
-    page_slide_new=take_page_snapshot();
+    page_slide_release(); // remove the temporary held frame before taking the new snapshot
+    page_slide_old=page_slide_pending;page_slide_pending=nullptr;page_slide_pending_view=-1;
+    page_slide_new=take_page_snapshot(index);
     if(!page_slide_new||page_slide_old->header.w!=page_slide_new->header.w||page_slide_old->header.h!=page_slide_new->header.h){page_slide_release();return false;}
     page_slide_direction=direction;page_slide_height=page_slide_new->header.h;
-    page_slide_overlay=box(views[ViewKeys],0,0,page_slide_new->header.w,page_slide_height,0,current_theme().background);
+    page_slide_overlay=box(views[index],0,0,page_slide_new->header.w,page_slide_height,0,current_theme().background);
     lv_obj_set_style_bg_opa(page_slide_overlay,LV_OPA_COVER,0);lv_obj_set_clickable(page_slide_overlay,true);
     lv_obj_add_event_cb(page_slide_overlay,[](lv_event_t *){if(auto *i=lv_indev_active())lv_indev_wait_release(i);},LV_EVENT_PRESSED,nullptr);
     page_slide_old_image=lv_image_create(page_slide_overlay);lv_image_set_src(page_slide_old_image,page_slide_old);lv_obj_set_pos(page_slide_old_image,0,0);lv_obj_set_clickable(page_slide_old_image,false);
@@ -516,6 +534,9 @@ void dispatch_swipe(lv_dir_t dir,lv_indev_t *indev) {
     }else if(command_screen()&&dir==LV_DIR_RIGHT&&(view==ViewMixer||view==ViewAgents||view==ViewKeys)){
         header_back(nullptr);
     }else if(dir==LV_DIR_TOP||dir==LV_DIR_BOTTOM){
+#if LV_USE_SNAPSHOT
+        page_slide_hint=dir==LV_DIR_TOP?1:-1;page_slide_hint_at=millis();
+#endif
         deck_model_queue_line(dir==LV_DIR_TOP?"{\"type\":\"nav\",\"do\":\"next\"}":"{\"type\":\"nav\",\"do\":\"prev\"}");
     }
 }
@@ -1270,7 +1291,16 @@ void set_view(int next) {
     }
     confirm_stop();  /* a hold on a confirm key does not outlive the screen it was made on */
     const bool changed=view!=next;
-    if(changed)cancel_page_slide();
+    if(changed){
+#if LV_USE_SNAPSHOT
+        // Capture the outgoing visible view before hiding it. A queued layout
+        // may already have captured Keys; retain that earlier, unmodified frame.
+        if(can_page_slide()&&(!page_slide_pending||page_slide_pending_view!=view))remember_page_for_slide(view);
+        else if(!can_page_slide())cancel_page_slide();
+#else
+        cancel_page_slide();
+#endif
+    }
     if(next==ViewMixer&&changed)previous_view=view;
     view=next;
     if(page_dots)lv_obj_set_hidden(page_dots,command_screen()||view!=ViewKeys);
@@ -2160,9 +2190,13 @@ void update(lv_timer_t*) {
     const int count=LV_MIN(12,page_total.load());
     const int selected=LV_MIN(count-1,page_position.load());
 #if LV_USE_SNAPSHOT
-    const bool same_keys=command_screen()&&view==ViewKeys&&animated_view==ViewKeys&&animated_selection>=0&&!deck_model_dimmed()&&!deck_model_locked();
-    if(page_slide_pending&&millis()-page_slide_pending_at>180)free_page_snapshot(page_slide_pending);
-    if(same_keys&&!page_slide_pending&&(button_version!=deck_model_buttons_version()||selected!=animated_selection))remember_page_for_slide();
+    const bool same_keys=can_page_slide()&&view==ViewKeys&&animated_view==ViewKeys&&animated_selection>=0;
+    if(!can_page_slide())cancel_page_slide();
+    if(page_slide_pending&&millis()-page_slide_pending_at>180){page_slide_release();free_page_snapshot(page_slide_pending);page_slide_pending_view=-1;}
+    if(same_keys&&!page_slide_pending&&(button_version!=deck_model_buttons_version()||selected!=animated_selection)){
+        remember_page_for_slide(view);
+        if(selected==animated_selection&&page_slide_hint&&millis()-page_slide_hint_at<800)hold_outgoing_frame(view);
+    }
 #endif
     if(page_dots&&(count!=drawn_count||selected!=drawn_selection)){
         refresh_page_footer();
@@ -2191,10 +2225,16 @@ void update(lv_timer_t*) {
      * native dashboard visible for the dedicated Status destination. */
     if(wanted>=0){if(wanted==ViewAgents&&view!=ViewAgents)view_before_question=view;set_view(wanted);}
     bool slid=false;
+    // Update the incoming mixer/dashboard before taking its frozen frame.
+    if(faders_version!=deck_model_faders_version())sync_faders();
+    if(view==ViewDashboard)update_dashboard();
 #if LV_USE_SNAPSHOT
-    if(same_keys&&view==ViewKeys&&selected!=animated_selection){
-        const int direction=count>1&&selected==(animated_selection+1)%count?1:count>1&&animated_selection==(selected+1)%count?-1:selected>=animated_selection?1:-1;
-        slid=start_page_slide(direction);
+    const bool view_changed=animated_view>=0&&view!=animated_view;
+    if((view_changed||(same_keys&&view==ViewKeys&&selected!=animated_selection))&&page_slide_pending){
+        const int inferred=count>1&&selected==(animated_selection+1)%count?1:count>1&&animated_selection==(selected+1)%count?-1:selected==animated_selection?(view==ViewDashboard?-1:1):selected>=animated_selection?1:-1;
+        const int direction=page_slide_hint&&millis()-page_slide_hint_at<800?page_slide_hint:inferred;
+        page_slide_hint=0;
+        slid=start_page_slide(view,direction);
     }
 #endif
     if(auto *target=page_motion_targets[view];!slid&&target&&animated_view>=0){
@@ -2202,7 +2242,7 @@ void update(lv_timer_t*) {
             animate_navigation(target,[](void *obj,int32_t x){
                 lv_obj_set_style_translate_x(static_cast<lv_obj_t*>(obj),x,0);
             },view==ViewStatus?24:-24);
-        }else if(view!=animated_view||selected!=animated_selection){
+        }else if(view!=animated_view||(view==ViewKeys&&selected!=animated_selection)){
             animate_navigation(target,[](void *obj,int32_t y){
                 lv_obj_set_style_translate_y(static_cast<lv_obj_t*>(obj),y,0);
             },selected>=animated_selection?22:-22);
@@ -2216,7 +2256,6 @@ void update(lv_timer_t*) {
         view_before_question=-1;
     }
     for(auto& hold:fader_hold)if(hold&&static_cast<int32_t>(millis()-hold)>=0)hold=0;
-    if(faders_version!=deck_model_faders_version())sync_faders();
     if(stats_version!=deck_model_stats_version())sync_stats();
     const bool keys_seen=view==ViewKeys&&deck_model_screen()==DECK_SCREEN_DECK&&!deck_model_dimmed();
     if(keys_seen)for(auto& image:images)if(image.image&&image.image->frames.size()>1&&static_cast<int32_t>(millis()-image.due)>=0){image.frame=(image.frame+1)%image.image->frames.size();image_frame(image);}
@@ -2231,7 +2270,6 @@ void update(lv_timer_t*) {
     update_lock();
     update_ambient();
     update_notice();
-    if(view==ViewDashboard)update_dashboard();
     /* Runs every 40 ms: only touch the label when the minute changed. */
     const char *clock_now=time_service_time_text();
     if(strcmp(lv_label_get_text(clock_label),clock_now))lv_label_set_text(clock_label,clock_now);
