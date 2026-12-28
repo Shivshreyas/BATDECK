@@ -13,7 +13,7 @@ A DIY touch macro deck powered by the Waveshare ESP32-P4 4.3″ panel — design
 <img alt="Windows 10/11 host" src="https://img.shields.io/badge/Host-Windows%2010%2F11-9ED0FF?style=flat-square&labelColor=192120">
 <img alt="ESP-IDF 6.1 and LVGL 9.6" src="https://img.shields.io/badge/Firmware-ESP--IDF%206.1%20%2F%20LVGL%209.6-D3EE8D?style=flat-square&labelColor=192120">
 
-[Features](#what-it-does) · [Hardware](#what-you-need) · [Print the enclosure](#print-the-v3-desk-pod) · [Get started](#get-started) · [Development](#project-layout)
+[Interactive website](https://batdeck-command-center.frizzyember8192.chatgpt.site) · [Features](#what-it-does) · [Hardware](#what-you-need) · [Print the enclosure](#print-the-v3-desk-pod) · [Get started](#get-started) · [Development](#project-layout)
 
 <img src="docs/assets/v3-front.jpg" width="1000" alt="CAD-based render of BATDECK V3 rear stand and slim front frame with the native dashboard on its touchscreen">
 
