@@ -680,6 +680,9 @@ static void usb_console_task(void *)
 #endif
                 cJSON_AddNumberToObject(reply,"imgCache",static_cast<double>(deck_image_cache_limit()));
                 cJSON_AddStringToObject(reply,"reset",reset_reason);cJSON_AddNumberToObject(reply,"ota",1);
+#ifdef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
+                cJSON_AddNumberToObject(reply,"cfgAck",1);  /* length-checked layout blocks */
+#endif
                 cJSON_AddNumberToObject(reply,"imgAck",1);  /* "AD_IMG_BEGIN <id> <bytes> <crc> ack", see deck_images.cpp */
                 cJSON_AddNumberToObject(reply,"notify",1);  /* shows AD_NOTIFY as a banner; older firmware gets a Windows notification */
                 cJSON_AddNumberToObject(reply,"layoutSaved",static_cast<double>(s_layout_saved_unix));
@@ -754,6 +757,24 @@ static void usb_console_task(void *)
             cfg_len = 0;
             if (cfg_buf) cfg_buf[0] = '\0';
             printf("AD_CFG_BEGIN OK\n");
+            fflush(stdout);
+        }
+        if (!overflow && strncmp(line, "AD_CFG_BLOCK ", 13) == 0) {
+            // Fast transfer is opt-in. Acknowledging exact cumulative lengths keeps the USB receive buffer bounded.
+            const char *start = line + 13;
+            char *end = nullptr;
+            const unsigned long offset = strtoul(start, &end, 10);
+            const size_t chunk = end && *end == ' ' ? strlen(end + 1) : 0;
+            if (!cfg_active || !cfg_buf || start == end || *start < '0' || *start > '9' ||
+                !end || *end != ' ' || offset != cfg_len || chunk == 0 || chunk > 768 || cfg_len + chunk > LAYOUT_MAX) {
+                cfg_active = false;
+                printf("AD_CFG_BLOCK INVALID\n");
+            } else {
+                memcpy(cfg_buf + cfg_len, end + 1, chunk);
+                cfg_len += chunk;
+                cfg_buf[cfg_len] = '\0';
+                printf("AD_CFG_BLOCK OK %u\n", static_cast<unsigned>(cfg_len));
+            }
             fflush(stdout);
         }
         if (!overflow && strncmp(line, "AD_CFG_DATA ", 12) == 0 && cfg_active) {
@@ -946,7 +967,7 @@ extern "C" void app_main(void)
 #ifdef CONFIG_TESSERA_BOARD_P4_WAVESHARE43
     cfg.lv_adapter_cfg = ESP_LV_ADAPTER_DEFAULT_CONFIG();
     cfg.rotation = ESP_LV_ADAPTER_ROTATE_90;
-    cfg.tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_DOUBLE_FULL;
+    cfg.tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_DOUBLE_DIRECT; // update dirty rectangles; retain tear-safe double buffering
     /* Inverse of the 90-degree display transform: (x, y) -> (y, 479 - x).
      * The GT911 helper mirrors before swapping axes. */
     cfg.touch_flags.mirror_x = 1;

@@ -113,6 +113,14 @@ lv_obj_t *view_headers[ViewCount]{},*view_subheads[ViewCount]{},*view_home[ViewC
 lv_obj_t *lock_overlay=nullptr,*lock_title=nullptr,*lock_hint=nullptr,*lock_icon=nullptr;
 
 lv_obj_t *page_motion_targets[ViewCount]{};
+#if LV_USE_SNAPSHOT
+lv_obj_t *page_slide_overlay=nullptr;
+lv_draw_buf_t *page_slide_pending=nullptr,*page_slide_old=nullptr,*page_slide_new=nullptr;
+lv_obj_t *page_slide_old_image=nullptr,*page_slide_new_image=nullptr;
+uint32_t page_slide_pending_at=0;
+int page_slide_direction=1,page_slide_height=0;
+#endif
+void cancel_page_slide();
 lv_obj_t *dashboard_controls[12]{};
 lv_obj_t *dashboard_clock_card=nullptr;
 bool dashboard_focus=false;
@@ -220,6 +228,56 @@ lv_obj_t *clear_box(lv_obj_t *parent,int x,int y,int w,int h) {
     auto *item=box(parent,x,y,w,h,0,Bg);lv_obj_set_style_bg_opa(item,LV_OPA_TRANSP,0);
     return item;
 }
+/* A full-screen RGB565 snapshot is about 750 KiB on the 4.3-inch panel.
+ * Render each layout once; move two opaque cached images instead of 12 live widgets.
+ * The temporary overlay consumes touches, preventing an action on a moving tile. */
+#if LV_USE_SNAPSHOT
+void free_page_snapshot(lv_draw_buf_t *&buf) {
+    if(buf){lv_image_cache_drop(buf);lv_draw_buf_destroy(buf);buf=nullptr;}
+}
+void page_slide_release() {
+    if(page_slide_overlay){lv_obj_delete(page_slide_overlay);page_slide_overlay=nullptr;}
+    page_slide_old_image=page_slide_new_image=nullptr;
+    free_page_snapshot(page_slide_old);free_page_snapshot(page_slide_new);
+}
+void page_slide_move(void *,int32_t y) {
+    if(!page_slide_overlay)return;
+    lv_obj_set_y(page_slide_old_image,-page_slide_direction*y);
+    lv_obj_set_y(page_slide_new_image,page_slide_direction*(page_slide_height-y));
+}
+void cancel_page_slide() {
+    if(page_slide_overlay)lv_anim_delete(page_slide_overlay,page_slide_move);
+    page_slide_release();free_page_snapshot(page_slide_pending);
+}
+lv_draw_buf_t *take_page_snapshot() {
+    if(!command_screen()||!views[ViewKeys])return nullptr;
+    auto *snap=lv_snapshot_take(views[ViewKeys],LV_COLOR_FORMAT_RGB565);
+    if(snap&&(snap->header.w!=lv_obj_get_width(views[ViewKeys])||snap->header.h!=lv_obj_get_height(views[ViewKeys])))free_page_snapshot(snap);
+    return snap;
+}
+void remember_page_for_slide() {
+    cancel_page_slide();page_slide_pending=take_page_snapshot();page_slide_pending_at=millis();
+}
+bool start_page_slide(int direction) {
+    if(!page_slide_pending)return false;
+    page_slide_old=page_slide_pending;page_slide_pending=nullptr;
+    page_slide_new=take_page_snapshot();
+    if(!page_slide_new||page_slide_old->header.w!=page_slide_new->header.w||page_slide_old->header.h!=page_slide_new->header.h){page_slide_release();return false;}
+    page_slide_direction=direction;page_slide_height=page_slide_new->header.h;
+    page_slide_overlay=box(views[ViewKeys],0,0,page_slide_new->header.w,page_slide_height,0,current_theme().background);
+    lv_obj_set_style_bg_opa(page_slide_overlay,LV_OPA_COVER,0);lv_obj_set_clickable(page_slide_overlay,true);
+    lv_obj_add_event_cb(page_slide_overlay,[](lv_event_t *){if(auto *i=lv_indev_active())lv_indev_wait_release(i);},LV_EVENT_PRESSED,nullptr);
+    page_slide_old_image=lv_image_create(page_slide_overlay);lv_image_set_src(page_slide_old_image,page_slide_old);lv_obj_set_pos(page_slide_old_image,0,0);lv_obj_set_clickable(page_slide_old_image,false);
+    page_slide_new_image=lv_image_create(page_slide_overlay);lv_image_set_src(page_slide_new_image,page_slide_new);lv_obj_set_pos(page_slide_new_image,0,direction*page_slide_height);lv_obj_set_clickable(page_slide_new_image,false);
+    lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,page_slide_overlay);lv_anim_set_exec_cb(&a,page_slide_move);
+    lv_anim_set_values(&a,0,page_slide_height);lv_anim_set_duration(&a,220);lv_anim_set_path_cb(&a,lv_anim_path_ease_out);
+    lv_anim_set_completed_cb(&a,[](lv_anim_t *){page_slide_release();});
+    if(!lv_anim_start(&a)){page_slide_release();return false;}
+    return true;
+}
+#else
+void cancel_page_slide() {}
+#endif
 /* Shared Command Center card primitives. */
 void cc_border(lv_obj_t *obj,uint32_t color,int radius=8){
     lv_obj_set_style_border_width(obj,1,0);lv_obj_set_style_border_color(obj,lv_color_hex(color),0);
@@ -428,6 +486,9 @@ void dispatch_swipe(lv_dir_t dir,lv_indev_t *indev) {
 #endif
         if(indev)lv_indev_wait_release(indev);
     };
+#if LV_USE_SNAPSHOT
+    if(page_slide_overlay){finish_contact();return;}
+#endif
     if(about&&command_screen()){
         if(!navigation_started_on_slider&&(dir==LV_DIR_TOP||dir==LV_DIR_RIGHT)){finish_contact();close_about();}
         return;
@@ -1209,6 +1270,7 @@ void set_view(int next) {
     }
     confirm_stop();  /* a hold on a confirm key does not outlive the screen it was made on */
     const bool changed=view!=next;
+    if(changed)cancel_page_slide();
     if(next==ViewMixer&&changed)previous_view=view;
     view=next;
     if(page_dots)lv_obj_set_hidden(page_dots,command_screen()||view!=ViewKeys);
@@ -2092,11 +2154,16 @@ bool question_waiting() {
 
 void update(lv_timer_t*) {
     update_link();
-    if (!desk.linked) return;
+    if (!desk.linked) {cancel_page_slide();return;}
     static int drawn_count=-1,drawn_selection=-1;
     static int animated_view=-1,animated_selection=-1;
     const int count=LV_MIN(12,page_total.load());
     const int selected=LV_MIN(count-1,page_position.load());
+#if LV_USE_SNAPSHOT
+    const bool same_keys=command_screen()&&view==ViewKeys&&animated_view==ViewKeys&&animated_selection>=0&&!deck_model_dimmed()&&!deck_model_locked();
+    if(page_slide_pending&&millis()-page_slide_pending_at>180)free_page_snapshot(page_slide_pending);
+    if(same_keys&&!page_slide_pending&&(button_version!=deck_model_buttons_version()||selected!=animated_selection))remember_page_for_slide();
+#endif
     if(page_dots&&(count!=drawn_count||selected!=drawn_selection)){
         refresh_page_footer();
         lv_obj_set_height(page_dots,count*22);position_page_dots(count*22);
@@ -2123,7 +2190,14 @@ void update(lv_timer_t*) {
     /* Folder navigation sends AD_VIEW keys after the context. Keep the new
      * native dashboard visible for the dedicated Status destination. */
     if(wanted>=0){if(wanted==ViewAgents&&view!=ViewAgents)view_before_question=view;set_view(wanted);}
-    if(auto *target=page_motion_targets[view];target&&animated_view>=0){
+    bool slid=false;
+#if LV_USE_SNAPSHOT
+    if(same_keys&&view==ViewKeys&&selected!=animated_selection){
+        const int direction=count>1&&selected==(animated_selection+1)%count?1:count>1&&animated_selection==(selected+1)%count?-1:selected>=animated_selection?1:-1;
+        slid=start_page_slide(direction);
+    }
+#endif
+    if(auto *target=page_motion_targets[view];!slid&&target&&animated_view>=0){
         if(view!=animated_view&&(view==ViewStatus||animated_view==ViewStatus)){
             animate_navigation(target,[](void *obj,int32_t x){
                 lv_obj_set_style_translate_x(static_cast<lv_obj_t*>(obj),x,0);

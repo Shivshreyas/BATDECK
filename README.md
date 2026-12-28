@@ -34,6 +34,14 @@ BATDECK takes the original [Tessera](https://github.com/catorendal-a11y/tessera-
 
 <sub>All four screen images are 800×480 captures of the actual LVGL firmware rendered on the native test harness. Names, playback and sensor readings are demonstration values.</sub>
 
+### New in v1.3.0
+
+- Faster, capability-negotiated USB layout transfer with the original paced protocol as a fallback.
+- Dirty-region rendering with tear-safe double buffering, instead of repainting the entire display for every detail.
+- Full shortcut-page swipe transitions using RGB565 snapshots of the outgoing and incoming layouts; moving controls cannot trigger actions.
+- Verified on the Waveshare ESP32-P4 4.3-inch device: 20 consecutive layout switches completed with a median acknowledgement of approximately 37 ms. The earlier System-page comparison was 156 ms before optimization and 42 ms after the USB change.
+- See [performance notes](docs/PERFORMANCE.md) for the separate footer and full-page animation tests and their limitations.
+
 ### Built for daily use
 
 - **Touch shortcuts:** launch apps, invoke hotkeys, run macros and organize commands across profiles and pages.

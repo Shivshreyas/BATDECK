@@ -855,6 +855,10 @@ class Daemon(DisplayMixin, BackgroundMixin, PressMixin):
                                 self.screen_capture = None
                                 self.log('Deck screen capture transfer ended')
                         continue
+                    if line.startswith('AD_CFG_BLOCK '):
+                        panel.cfg_block_reply = line
+                        panel.cfg_block_done.set()
+                        continue
                     if line.startswith('AD_CFG_END '):
                         panel.cfg_reply = line
                         panel.cfg_done.set()

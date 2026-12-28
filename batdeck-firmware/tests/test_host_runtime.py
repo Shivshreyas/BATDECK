@@ -511,7 +511,8 @@ class HostRuntimeTests(HostCase):
     def test_open_action_expands_environment_variables_in_paths_only(self):
         daemon = self.daemon()
         with patch.dict(deck.os.environ, {'TESSERA_TEST_SECRET': 'secret123'}), patch.object(deck, 'IS_WINDOWS', True), \
-             patch.object(deck.os, 'startfile', create=True) as start:
+             patch('platform_windows.programs.locate', return_value=None), \
+             patch('platform_windows.processes.shell_open') as start:
             daemon.run_action({'type': 'open', 'target': 'https://example.com/?t=%TESSERA_TEST_SECRET%'})
             daemon.run_action({'type': 'open', 'target': r'%TESSERA_TEST_SECRET%\notes.txt'})
         self.assertEqual([call.args[0] for call in start.call_args_list],

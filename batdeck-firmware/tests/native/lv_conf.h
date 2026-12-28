@@ -66,6 +66,7 @@
 #define LV_USE_BUTTON            1
 #define LV_USE_BUTTONMATRIX      1
 #define LV_USE_CALENDAR          0
+#define LV_USE_SNAPSHOT 1
 #define LV_USE_CANVAS            1     // For sequence preview bar
 #define LV_USE_CHART             0
 #define LV_USE_CHECKBOX          0

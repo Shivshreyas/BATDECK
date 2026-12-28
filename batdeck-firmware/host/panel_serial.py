@@ -76,6 +76,8 @@ class PanelSerial:
         self.rx = bytearray()
         self.cfg_done = threading.Event()
         self.cfg_reply = ''
+        self.cfg_block_done = threading.Event()
+        self.cfg_block_reply = ''
         self.asset_done = threading.Event()
         self.asset_reply = ''
         self.assets_sent = OrderedDict()  # name -> decoded bytes on the panel, oldest first
@@ -236,6 +238,14 @@ class PanelSerial:
 
     def push_payload(self, payload):
         with self.write_lock:
+            info = getattr(self, 'info', {})
+            if info.get('boardId') == 'batdeck-p4-waveshare43' and info.get('cfgAck') == 1:
+                try:
+                    return self.push_acknowledged_layout(payload)
+                except (ValueError, TimeoutError):
+                    # A fresh begin resets the partial layout. Keep the proven slow path for this connection.
+                    info['cfgAck'] = 0
+                    self.log('Fast layout acknowledgement failed; using safe paced transfer')
             self.cfg_done.clear()
             self.cfg_reply = ''
             self.send_line('\nAD_CFG_BEGIN')
@@ -248,6 +258,28 @@ class PanelSerial:
                 raise TimeoutError('The panel did not acknowledge the button layout')
             if not self.cfg_reply.startswith('AD_CFG_END OK'):
                 raise ValueError(self.cfg_reply)
+
+    def push_acknowledged_layout(self, payload):
+        # layout_payload emits ASCII JSON; lengths are byte offsets. Serial/JTAG preserves bytes.
+        if not payload.isascii():
+            raise ValueError('Fast layout requires ASCII JSON')
+        self.cfg_done.clear()
+        self.cfg_reply = ''
+        self.send_line('\nAD_CFG_BEGIN')
+        for offset in range(0, len(payload), 768):
+            chunk = payload[offset:offset+768]
+            self.cfg_block_done.clear()
+            self.cfg_block_reply = ''
+            self.send_line(f'AD_CFG_BLOCK {offset} {chunk}')
+            if not self.cfg_block_done.wait(0.5):
+                raise TimeoutError('Layout block not acknowledged')
+            if self.cfg_block_reply != f'AD_CFG_BLOCK OK {offset+len(chunk)}':
+                raise ValueError('Layout block length mismatch')
+        self.send_line('AD_CFG_END')
+        if not self.cfg_done.wait(self.ack_seconds):
+            raise TimeoutError('The panel did not acknowledge the button layout')
+        if not self.cfg_reply.startswith('AD_CFG_END OK'):
+            raise ValueError(self.cfg_reply)
 
     def feedback(self, button_id, ok, wake=True):
         # A touch proves the panel is alive. Wake the backlight as part of the

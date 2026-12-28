@@ -2658,6 +2658,12 @@ static void display_bridge_v9_flush_direct_rotate(esp_lv_adapter_display_bridge_
         return;
     }
 
+    /* DIRECT uses a complete logical canvas, so the screen capture contract remains identical. */
+    if (batdeck_capture_frame) {
+        uint16_t logical_w = 0, logical_h = 0, physical_w = 0, physical_h = 0;
+        display_bridge_v9_get_rotation_geometry(impl, &logical_w, &logical_h, &physical_w, &physical_h);
+        batdeck_capture_frame(color_map, logical_w, logical_h, disp->buf_act->header.stride, bridge_color_bytes(impl));
+    }
     /* Sync dirty regions to another buffer */
     flush_dirty_copy(impl, impl->draw_fb, color_map, &impl->dirty);
 
@@ -2925,7 +2931,9 @@ static void IRAM_ATTR rotate_copy_region(esp_lv_adapter_display_bridge_v9_t *imp
     /* Driver-owned framebuffers now have a known physical size. If the
      * accelerator rejects this profile, keep the established CPU path. */
     static bool full_rotation_ppa_failed = false;
-    if (!full_rotation_ppa_failed && hw_resource.ppa_handle && (color_bytes == 2 || color_bytes == 3)) {
+    // Keep the established PPA full-frame contract; small dirty rectangles use the CPU path.
+    const bool whole_frame = x_start == 0 && y_start == 0 && x_end + 1 == src_logical_w && y_end + 1 == src_logical_h;
+    if (whole_frame && !full_rotation_ppa_failed && hw_resource.ppa_handle && (color_bytes == 2 || color_bytes == 3)) {
         ppa_srm_rotation_angle_t ppa_rotation;
         int x_offset = 0, y_offset = 0;
         const uint16_t rect_w = x_end - x_start + 1;
@@ -2994,7 +3002,9 @@ static void IRAM_ATTR rotate_copy_region(esp_lv_adapter_display_bridge_v9_t *imp
     }
 #endif /* CONFIG_SOC_PPA_SUPPORTED */
 
-    display_rotate_copy_region(from,
+    // The CPU helper expects a pointer to the first pixel of the source rectangle, not the canvas origin.
+    const uint8_t *region_src = (const uint8_t *)from + ((size_t)y_start * src_logical_w + x_start) * color_bytes;
+    display_rotate_copy_region(region_src,
                                to,
                                x_start,
                                y_start,
