@@ -436,7 +436,7 @@ function dialog(title,fields,onSave,saveLabel='Save') {
   d.querySelector('form').onsubmit=event=>{event.preventDefault();const form=new FormData(event.target);const values={};for(const f of fields)values[f.name]=f.type==='checkbox'?form.has(f.name):form.get(f.name);try{onSave(values);d.close();}catch(error){$('#dialog-error').textContent=error.message;}};
   d.showModal();setTimeout(()=>d.querySelector('input,textarea')?.focus(),30);
 }
-const APPEARANCE_FONTS=[['satoshi','Satoshi'],['dejavu','DejaVu Sans']];
+const APPEARANCE_FONTS=[['satoshi','Manrope'],['dejavu','DejaVu Sans']];
 const APPEARANCE_WEIGHTS=[['false','Regular'],['true','Bold']];
 const APPEARANCE_SIZES=['16','20','24','28'];
 const APPEARANCE_ICONS=Array.from({length:8},(_,index)=>String(32+index*4));

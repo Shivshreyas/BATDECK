@@ -15,8 +15,8 @@ target_include_directories(lvgl_native PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${L
 target_compile_definitions(lvgl_native PUBLIC LV_CONF_INCLUDE_SIMPLE=1 LV_USE_LZ4_INTERNAL=1)
 add_executable(test_ui test_ui.cpp "${ROOT}/main/deck_model.c" "${ROOT}/main/deck_images.cpp"
   "${ROOT}/managed_components/espressif__cjson/cJSON/cJSON.c" "${ROOT}/main/ui/ui.cpp"
-  "${ROOT}/main/ui/fonts/deck_satoshi_16.c"
-  "${ROOT}/main/ui/fonts/deck_satoshi_bold_30.c"
+  "${ROOT}/main/ui/fonts/deck_manrope_16.c"
+  "${ROOT}/main/ui/fonts/deck_manrope_bold_30.c"
   "${ROOT}/main/ui/fonts/deck_mono_40.c"
   "${ROOT}/main/ui/fonts/deck_mono_72.c"
   "${ROOT}/main/ui/fonts/deck_lucide_60.c" "${ROOT}/main/ui/fonts/fq_dejavu_16.c"

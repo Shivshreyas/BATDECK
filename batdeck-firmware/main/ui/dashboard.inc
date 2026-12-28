@@ -124,7 +124,7 @@ lv_obj_t *dashboard_button(lv_obj_t *parent,int x,int y,int w,int h,const char *
     auto *button=lv_button_create(parent);flat(button,Card);
     use_dashboard_surface(button);
     lv_obj_set_pos(button,x,y);lv_obj_set_size(button,w,h);lv_obj_set_style_radius(button,12,0);
-    auto *caption=label(button,name,0,0,w,&deck_satoshi_16,Text);
+    auto *caption=label(button,name,0,0,w,&deck_manrope_16,Text);
     lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(caption);
     return button;
 }
@@ -189,10 +189,10 @@ void build_dashboard() {
     lv_obj_set_style_bg_grad_color(scrim,lv_color_hex(0x11131B),0);
     lv_obj_set_style_bg_main_opa(scrim,LV_OPA_TRANSP,0);
     lv_obj_set_style_bg_grad_dir(scrim,LV_GRAD_DIR_VER,0);
-    label(dash_media,"NOW PLAYING",32,top-198,half-64,&deck_satoshi_16,Muted);
+    label(dash_media,"NOW PLAYING",32,top-198,half-64,&deck_manrope_16,Muted);
     dash_placeholder=label(dash_media,LV_SYMBOL_AUDIO,0,12,half,&lv_font_montserrat_32,Soft);
     lv_obj_set_style_text_align(dash_placeholder,LV_TEXT_ALIGN_CENTER,0);
-    dash_title=label(dash_media,"No media playing",32,top-174,half-64,&deck_satoshi_bold_30,Text);
+    dash_title=label(dash_media,"No media playing",32,top-174,half-64,&deck_manrope_bold_30,Text);
     const int start=24;
     const char *transport[]={"lc:e15f","lc:e13c","lc:e160"};
     for(int i=0;i<3;++i){
@@ -211,13 +211,13 @@ void build_dashboard() {
     lv_bar_set_range(dash_progress,0,1000);
     lv_obj_set_style_bg_color(dash_progress,lv_color_hex(Line),LV_PART_MAIN);
     lv_obj_set_style_bg_color(dash_progress,lv_color_hex(0xB9CAFF),LV_PART_INDICATOR);
-    dash_position=label(dash_media,"",32,top-38,half/2-32,&deck_satoshi_16,Soft);
-    dash_duration=label(dash_media,"",half/2,top-38,half/2-32,&deck_satoshi_16,Soft);
+    dash_position=label(dash_media,"",32,top-38,half/2-32,&deck_manrope_16,Soft);
+    dash_duration=label(dash_media,"",half/2,top-38,half/2-32,&deck_manrope_16,Soft);
     lv_obj_set_style_text_align(dash_duration,LV_TEXT_ALIGN_RIGHT,0);
     for(auto *widget:{dash_progress,dash_position,dash_duration})lv_obj_set_hidden(widget,true);
 
     dash_timer=dashboard_card(area,16,20,half-32,top-174);
-    label(dash_timer,"Focus session",16,38,half-64,&deck_satoshi_16,Muted);
+    label(dash_timer,"Focus session",16,38,half-64,&deck_manrope_16,Muted);
     dash_countdown=label(dash_timer,"25:00",0,102,half-32,&deck_mono_72,Text);
     lv_obj_set_style_text_align(dash_countdown,LV_TEXT_ALIGN_CENTER,0);
     auto *reset=dashboard_button(dash_timer,half/2-121,top-242,98,42,"Reset");
@@ -236,14 +236,14 @@ void build_dashboard() {
     auto *clock=clear_box(drawer,0,0,far_width,117);
     dashboard_clock_card=clock;
     dash_time=label(clock,"--:--",24,22,far_width-48,&deck_mono_40,Text);
-    dash_weather_city=label(clock,"BANGALORE, IN",24,76,far_width-124,&deck_satoshi_16,Muted);
+    dash_weather_city=label(clock,"BANGALORE, IN",24,76,far_width-124,&deck_manrope_16,Muted);
     dash_weather_pill=clear_box(clock,far_width-86,69,78,30);
     box(clock,0,115,far_width,1,0,Line);
     dash_weather_icon=label(dash_weather_pill,"",8,4,30,&deck_lucide_60,Soft);
     lv_obj_set_style_transform_scale(dash_weather_icon,88,0);
     lv_obj_set_style_transform_pivot_x(dash_weather_icon,0,0);
     lv_obj_set_style_transform_pivot_y(dash_weather_icon,0,0);
-    dash_weather=label(dash_weather_pill,"--",34,8,55,&deck_satoshi_16,Text);
+    dash_weather=label(dash_weather_pill,"--",34,8,55,&deck_manrope_16,Text);
     const int app_y=133, app_h=55, app_pitch=70;
     const int audio_y=app_y+2*app_pitch+app_h+16, audio_w=far_width;
     auto *volume=dashboard_card(drawer,0,audio_y,audio_w,height-audio_y);
@@ -253,7 +253,7 @@ void build_dashboard() {
     lv_obj_set_style_bg_color(dash_output_menu,lv_color_hex(Bg),0);
     lv_obj_set_style_text_color(dash_output_menu,lv_color_hex(Text),0);
     lv_obj_set_style_border_color(dash_output_menu,lv_color_hex(Line),0);
-    lv_obj_set_style_text_font(dash_output_menu,&deck_satoshi_16,0);
+    lv_obj_set_style_text_font(dash_output_menu,&deck_manrope_16,0);
     auto *list=lv_dropdown_get_list(dash_output_menu);
     lv_obj_set_style_bg_color(list,lv_color_hex(Card),0);
     lv_obj_set_style_text_color(list,lv_color_hex(Text),0);
@@ -269,16 +269,16 @@ void build_dashboard() {
     },LV_EVENT_VALUE_CHANGED,nullptr);
     dashboard_controls[8]=dash_output_menu;
     dash_event=dashboard_card(area,16,height-136,half-32,120);
-    label(dash_event,"Next event",9,8,half-50,&deck_satoshi_16,Muted);
-    dash_event_title=label(dash_event,"Calendar",9,30,half-50,&deck_satoshi_16,Text);
-    dash_event_time=label(dash_event,"",9,54,half-50,&deck_satoshi_16,Soft);
+    label(dash_event,"Next event",9,8,half-50,&deck_manrope_16,Muted);
+    dash_event_title=label(dash_event,"Calendar",9,30,half-50,&deck_manrope_16,Text);
+    dash_event_time=label(dash_event,"",9,54,half-50,&deck_manrope_16,Soft);
     const int app_w=far_width-32;
     const char *apps[]={"Discord","Spotify","OBS"};
     for(int i=0;i<3;++i){
         auto *button=dashboard_button(drawer,16,app_y+i*app_pitch,app_w,app_h,apps[i]);
         lv_obj_set_style_radius(button,8,0);
         dash_app_labels[i]=lv_obj_get_child(button,0);dashboard_controls[4+i]=button;
-        lv_obj_set_style_text_font(dash_app_labels[i],&deck_satoshi_16,0);
+        lv_obj_set_style_text_font(dash_app_labels[i],&deck_manrope_16,0);
         lv_obj_set_width(dash_app_labels[i],app_w-59);
         lv_obj_set_style_text_align(dash_app_labels[i],LV_TEXT_ALIGN_LEFT,0);
         lv_obj_align(dash_app_labels[i],LV_ALIGN_LEFT_MID,51,0);
@@ -297,7 +297,7 @@ void build_dashboard() {
 
     auto *mixer=dashboard_button(volume,16,60,106,33,"MASTER");
     lv_obj_add_event_cb(mixer,[](lv_event_t *){set_view(ViewMixer);deck_model_queue_line("{\"type\":\"view\",\"v\":2}");},LV_EVENT_CLICKED,nullptr);
-    dash_volume_value=label(volume,"--",audio_w/2,67,audio_w/2-22,&deck_satoshi_16,Text);
+    dash_volume_value=label(volume,"--",audio_w/2,67,audio_w/2-22,&deck_manrope_16,Text);
     lv_obj_set_style_text_align(dash_volume_value,LV_TEXT_ALIGN_RIGHT,0);
     dash_volume=material_slider(volume,audio_w,0xB9BCFF,0x404347);dashboard_controls[0]=dash_volume;
     for(auto code:{LV_EVENT_VALUE_CHANGED,LV_EVENT_RELEASED})lv_obj_add_event_cb(dash_volume,dashboard_volume_changed,code,nullptr);

@@ -519,7 +519,7 @@ function styleAppearancePreview(icon,label,look) {
     icon.style.width=icon.style.height=px+'px';
     icon.style.fontSize=px+'px';
   }
-  label.style.fontFamily=look.font==='dejavu'?'DejaVu Sans, Arial, sans-serif':'Satoshi, Segoe UI, sans-serif';
+  label.style.fontFamily=look.font==='dejavu'?'DejaVu Sans, Arial, sans-serif':'Manrope, Segoe UI, sans-serif';
   label.style.fontSize=(look.size||16)+'px';
   label.style.fontWeight=look.bold?'700':'400';
 }

@@ -17,9 +17,9 @@
 #include <lvgl.h>
 #include "src/misc/cache/instance/lv_image_cache.h"
 
-extern const lv_font_t deck_satoshi_16;
+extern const lv_font_t deck_manrope_16;
 extern const lv_font_t cc_b19;
-extern const lv_font_t deck_satoshi_bold_30;
+extern const lv_font_t deck_manrope_bold_30;
 extern const lv_font_t deck_mono_40;
 extern const lv_font_t deck_mono_72;
 extern const lv_font_t fq_font_dejavu_16;
@@ -701,7 +701,7 @@ void build_keys() {
             lv_obj_set_hidden(name,value.title_position==3);
         } else {
         /* Text size, position and bold from the editor: bottom (the default), top, middle or hidden. */
-        const auto *font=value.title_dejavu?title_font(value):value.title_bold?&deck_satoshi_bold_30:&deck_satoshi_16;
+        const auto *font=value.title_dejavu?title_font(value):value.title_bold?&deck_manrope_bold_30:&deck_manrope_16;
         const int size=value.title_size?value.title_size:16;
         const int scale=value.title_dejavu?256:size*256/(value.title_bold?30:16);
         const int height=lv_font_get_line_height(font)*scale/256;
@@ -1085,14 +1085,14 @@ void build_faders() {
     TrackW=LV_MIN(58,FaderW-16);TrackH=card_h-158;
     for(int i=0;i<fader_count;++i) {
         auto *card=clear_box(mixer_area,0,0,FaderW,card_h);
-        fader_value[i]=label(card,"",0,sc(12),FaderW,&deck_satoshi_bold_30,Text);lv_obj_set_style_text_align(fader_value[i],LV_TEXT_ALIGN_CENTER,0);
+        fader_value[i]=label(card,"",0,sc(12),FaderW,&deck_manrope_bold_30,Text);lv_obj_set_style_text_align(fader_value[i],LV_TEXT_ALIGN_CENTER,0);
         const int bar=8,knob=44,name_y=card_h-86,mute_y=card_h-52,disc=40;
         auto *zone=fader_zone[i]=clear_box(card,(FaderW-TrackW)/2,52,TrackW,TrackH);lv_obj_set_clickable(zone,true);
         box(zone,(TrackW-bar)/2,0,bar,TrackH,bar/2,Line);
         fader_fill[i]=box(zone,(TrackW-bar)/2,0,bar,TrackH,bar/2,KeyThemes[key_theme].accent);
         fader_knob[i]=box(zone,(TrackW-knob)/2,0,knob,sc(44),sc(5),Text);
         for(auto code:{LV_EVENT_PRESSED,LV_EVENT_PRESSING,LV_EVENT_RELEASED})lv_obj_add_event_cb(zone,fader_touch,code,slot_data(i));
-        auto *name=label(card,faders[i].name,sc(4),name_y,FaderW-2*sc(4),&deck_satoshi_16,Soft);lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);
+        auto *name=label(card,faders[i].name,sc(4),name_y,FaderW-2*sc(4),&deck_manrope_16,Soft);lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);
         auto *mute=fader_mute[i]=lv_button_create(card);flat(mute,Card);
         lv_obj_set_pos(mute,(FaderW-disc)/2,mute_y);lv_obj_set_size(mute,disc,disc);lv_obj_set_style_radius(mute,disc/2,0);
         lv_obj_set_style_border_width(mute,2,0);
@@ -1162,12 +1162,12 @@ void sync_stats() {
             const int width=StatW;
             const int inset=sc(20),inner=width-2*inset;
             auto *card=stat_card[i]=box(stats_area,0,0,width,StatH,sc(20),Card);
-            stat_name[i]=label(card,"",inset,sc(10),inner,&deck_satoshi_16,Muted);
+            stat_name[i]=label(card,"",inset,sc(10),inner,&deck_manrope_16,Muted);
             auto *row=clear_box(card,inset,sc(34),inner,sc(70));
             lv_obj_set_flex_flow(row,LV_FLEX_FLOW_ROW);lv_obj_set_flex_align(row,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_END,LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_column(row,sc(6),0);
             stat_value[i]=lv_label_create(row);lv_label_set_text(stat_value[i],"");lv_obj_set_style_text_font(stat_value[i],&deck_mono_40,0);
-            stat_unit[i]=lv_label_create(row);lv_label_set_text(stat_unit[i],"");lv_obj_set_style_text_font(stat_unit[i],&deck_satoshi_16,0);
+            stat_unit[i]=lv_label_create(row);lv_label_set_text(stat_unit[i],"");lv_obj_set_style_text_font(stat_unit[i],&deck_manrope_16,0);
             lv_obj_set_style_pad_bottom(stat_unit[i],sc(9),0);
             auto *track=box(card,inset,StatH-sc(16),inner,sc(5),3,Bg);
             stat_fill[i]=box(track,0,0,0,sc(6),3,Accent);
@@ -1310,7 +1310,7 @@ lv_obj_t *quick_settings_button(lv_obj_t *card,int x,int y,int width,const char 
     lv_obj_set_pos(button,x,y);
     lv_obj_set_size(button,width,sc(44));
     lv_obj_set_style_radius(button,sc(10),0);
-    auto *caption=label(button,text,0,0,width-sc(12),&deck_satoshi_16,Text);
+    auto *caption=label(button,text,0,0,width-sc(12),&deck_manrope_16,Text);
     lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);
     lv_obj_center(caption);
     return button;
@@ -1424,7 +1424,7 @@ void open_quick_settings(lv_event_t *) {
     lv_obj_set_style_border_width(card,1,0);
     lv_obj_set_style_border_side(card,LV_BORDER_SIDE_BOTTOM,0);
     lv_obj_set_style_border_color(card,lv_color_hex(Line),0);
-    label(card,"Quick Settings",inset,sc(14),width-sc(90),&deck_satoshi_bold_30,Text);
+    label(card,"Quick Settings",inset,sc(14),width-sc(90),&deck_manrope_bold_30,Text);
     auto *close=quick_settings_close=lv_button_create(card);
     flat(close,RailOn);
     lv_obj_set_pos(close,width-sc(60),sc(12));
@@ -1434,13 +1434,13 @@ void open_quick_settings(lv_event_t *) {
     lv_obj_add_event_cb(close,[](lv_event_t *){close_quick_settings();},LV_EVENT_CLICKED,nullptr);
 
     glyph(card,"lc:e178",inset+sc(10),sc(82),sc(20),Soft);
-    label(card,"Deck brightness",inset+sc(30),sc(69),width-sc(160),&deck_satoshi_16,Text);
+    label(card,"Deck brightness",inset+sc(30),sc(69),width-sc(160),&deck_manrope_16,Text);
     lv_subject_set_int(brightness_subject,deck_model_brightness());
-    auto *level=label(card,"",width-inset-sc(80),sc(69),sc(80),&deck_satoshi_16,Text);
+    auto *level=label(card,"",width-inset-sc(80),sc(69),sc(80),&deck_manrope_16,Text);
     lv_obj_set_style_text_align(level,LV_TEXT_ALIGN_RIGHT,0);
     lv_label_bind_text(level,brightness_subject,"%d%%");
     quick_settings_slider=make_brightness_slider(card,inset,sc(116),width-2*inset,sc(22),0xBBC3FF);
-    label(card,"UI Themes",inset,sc(154),width-2*inset,&deck_satoshi_16,Text);
+    label(card,"UI Themes",inset,sc(154),width-2*inset,&deck_manrope_16,Text);
     const int gap=sc(8), layout_width=(width-2*inset-gap)/2;
     for(int i=0;i<2;++i){
         auto *button=quick_layout_buttons[i]=quick_settings_button(card,inset+i*(layout_width+gap),sc(185),layout_width,i?"Vertical":"Classic");
@@ -1451,7 +1451,7 @@ void open_quick_settings(lv_event_t *) {
             select_dashboard_layout(classic);
         },LV_EVENT_CLICKED,slot_data(i));
     }
-    label(card,"Dashboard mode",inset,sc(249),width-2*inset,&deck_satoshi_16,Text);
+    label(card,"Dashboard mode",inset,sc(249),width-2*inset,&deck_manrope_16,Text);
     const int mode_width=(width-2*inset-gap)/2;
     for(int i=0;i<2;++i){
         auto *button=quick_mode_buttons[i]=quick_settings_button(card,inset+i*(mode_width+gap),sc(280),mode_width,i?"Focus":"Everyday");
@@ -1463,7 +1463,7 @@ void open_quick_settings(lv_event_t *) {
             dashboard_set_focus(focus);
         },LV_EVENT_CLICKED,i?card:nullptr);
     }
-    label(card,"Device theme",inset,sc(334),width-2*inset,&deck_satoshi_16,Text);
+    label(card,"Device theme",inset,sc(334),width-2*inset,&deck_manrope_16,Text);
     const int theme_width=(width-2*inset-(KeyThemeCount-1)*gap)/KeyThemeCount;
     for(int i=0;i<KeyThemeCount;++i){
         const auto &theme=KeyThemes[i];

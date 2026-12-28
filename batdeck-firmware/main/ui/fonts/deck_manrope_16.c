@@ -1,8 +1,7 @@
-/* Manrope bitmap replacement generated from OFL-licensed Manrope. Legacy symbol retained for historical build compatibility. */
 /*******************************************************************************
  * Size: 16 px
  * Bpp: 4
- * Opts: --font Manrope_400Regular.ttf --range 32-255,0x2026 --size 16 --bpp 4 --format lvgl --no-compress --lv-font-name deck_satoshi_16 -o deck_satoshi_16.c
+ * Opts: --font Manrope_400Regular.ttf --range 32-255,0x2026 --size 16 --bpp 4 --format lvgl --no-compress --lv-font-name deck_manrope_16 -o deck_manrope_16.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -11,11 +10,11 @@
 #include "lvgl.h"
 #endif
 
-#ifndef DECK_SATOSHI_16
-#define DECK_SATOSHI_16 1
+#ifndef DECK_MANROPE_16
+#define DECK_MANROPE_16 1
 #endif
 
-#if DECK_SATOSHI_16
+#if DECK_MANROPE_16
 
 /*-----------------
  *    BITMAPS
@@ -2363,9 +2362,9 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
 
 /*Initialize a public general font descriptor*/
 #if LVGL_VERSION_MAJOR >= 8
-const lv_font_t deck_satoshi_16 = {
+const lv_font_t deck_manrope_16 = {
 #else
-lv_font_t deck_satoshi_16 = {
+lv_font_t deck_manrope_16 = {
 #endif
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,    /*Function pointer to get glyph's data*/
     .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,    /*Function pointer to get glyph's bitmap*/
@@ -2387,5 +2386,5 @@ lv_font_t deck_satoshi_16 = {
 
 
 
-#endif /*#if DECK_SATOSHI_16*/
+#endif /*#if DECK_MANROPE_16*/
 
