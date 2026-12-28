@@ -1,0 +1,13 @@
+{
+  "name": "batdeck-website",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "node tools/prepare-vendor.mjs",
+    "serve": "python -m http.server 4173 --directory dist"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

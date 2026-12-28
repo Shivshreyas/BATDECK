@@ -1,0 +1,3 @@
+node_modules/
+dist/vendor/three*.js
+dist/vendor/addons/
