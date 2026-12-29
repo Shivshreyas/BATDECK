@@ -34,6 +34,12 @@ BATDECK takes the original [Tessera](https://github.com/catorendal-a11y/tessera-
 
 <sub>All four screen images are 800×480 captures of the actual LVGL firmware rendered on the native test harness. Names, playback and sensor readings are demonstration values.</sub>
 
+### New in v1.3.2
+
+- Shortcut tiles remain visually unchanged on touch-down and swipe. A confirmed tap still highlights the tile and sends exactly one action.
+- Explicit long-press/confirmation feedback and page transitions are unchanged.
+- Verified in the LVGL simulator with upward and downward swipes and confirmed taps in both layouts; 50 focused regression tests passed.
+
 ### New in v1.3.1
 
 - Consistent full-page vertical slides across the dashboard, shortcut pages and audio mixer, in both directions.

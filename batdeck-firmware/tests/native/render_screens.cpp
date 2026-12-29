@@ -203,6 +203,49 @@ int main(int argc, char** argv) {
     if (getenv("BATDECK_CLASSIC_LAYOUT")) ui_restore_layout(1);
     ui_init();
 
+    if (getenv("BATDECK_TAP_FEEDBACK_TEST")) {
+        auto frame=[](int ms){tick+=ms;deck_model_note_host();lv_timer_handler();lv_refr_now(nullptr);};
+        if(!show(R"({"buttons":[{"id":1,"label":"Test A","icon":"lc:e13d"},{"id":2,"label":"Test B","icon":"lc:e13d"},{"id":5,"label":"Test C","icon":"lc:e13d"},{"id":6,"label":"Test D","icon":"lc:e13d"},{"id":9,"label":"Test E","icon":"lc:e13d"},{"id":10,"label":"Test F","icon":"lc:e13d"}]})","main","main",false))return 41;
+        ui_set_page_position(1,6);deck_model_request_view(0);
+        for(int i=0;i<12;++i)frame(40);
+        auto tile_at=[](int x,int y){lv_point_t pt={x,y};auto* obj=lv_indev_search_obj(lv_screen_active(),&pt);
+            while(obj&&!lv_obj_check_type(obj,&lv_button_class))obj=lv_obj_get_parent(obj);
+            return obj;};
+        const int x=280,y=335;
+        auto* tile=tile_at(x,y);if(!tile){fprintf(stderr,"test tile not found\n");return 42;}
+        auto style=[](lv_obj_t* obj){return lv_color_to_u32(lv_obj_get_style_bg_color(obj,LV_PART_MAIN));};
+        const auto idle=style(tile);const auto opacity=lv_obj_get_style_bg_opa(tile,LV_PART_MAIN);
+        const int last=deck_model_last_event_id();
+        char line[256];while(deck_model_take_line(line,sizeof(line))){}
+        touching=true;touch_at={x,y};for(int i=0;i<8;++i)frame(20);
+        if(!lv_obj_has_state(tile,LV_STATE_PRESSED)){fprintf(stderr,"touch did not reach tile\n");return 43;}
+        if(style(tile)!=idle||lv_obj_get_style_bg_opa(tile,LV_PART_MAIN)!=opacity||lv_obj_get_style_transform_width(tile,LV_PART_MAIN)!=0){
+            fprintf(stderr,"tile visually changed before tap confirmation\n");return 44;}
+        for(int i=1;i<=8;++i){touch_at={x,y-i*25};frame(20);}
+        touching=false;frame(20);frame(40);frame(40);
+        bool nav=false;while(deck_model_take_line(line,sizeof(line)))if(strstr(line,"\"do\":\"next\""))nav=true;
+        if(!nav||deck_model_last_event_id()!=last||style(tile)!=idle||lv_obj_get_style_bg_opa(tile,LV_PART_MAIN)!=opacity){
+            fprintf(stderr,"swipe triggered feedback or action\n");return 45;}
+        // Reverse direction, starting on the top tile, and verify the same
+        // no-action/no-feedback behavior for downward gestures.
+        const int top=135;auto* top_tile=tile_at(x,top);
+        if(!top_tile)return 48;
+        const auto top_idle=style(top_tile);const auto top_opacity=lv_obj_get_style_bg_opa(top_tile,LV_PART_MAIN);
+        touching=true;touch_at={x,top};for(int i=0;i<8;++i)frame(20);
+        if(style(top_tile)!=top_idle||lv_obj_get_style_bg_opa(top_tile,LV_PART_MAIN)!=top_opacity)return 49;
+        for(int i=1;i<=8;++i){touch_at={x,top+i*25};frame(20);}
+        touching=false;frame(20);frame(40);frame(40);
+        nav=false;while(deck_model_take_line(line,sizeof(line)))if(strstr(line,"\"do\":\"prev\""))nav=true;
+        if(!nav||deck_model_last_event_id()!=last||style(top_tile)!=top_idle||lv_obj_get_style_bg_opa(top_tile,LV_PART_MAIN)!=top_opacity){
+            fprintf(stderr,"downward swipe triggered feedback or action\n");return 50;}
+        touching=true;touch_at={x,y};for(int i=0;i<8;++i)frame(20);
+        if(style(tile)!=idle){fprintf(stderr,"tap highlighted before release\n");return 46;}
+        touching=false;frame(20);frame(40);
+        if(deck_model_last_event_id()!=last+1||style(tile)==idle){fprintf(stderr,"confirmed tap did not highlight/send one event\n");return 47;}
+        puts("Both swipe directions leave tiles unchanged; confirmed tap highlights and sends exactly one event");
+        return 0;
+    }
+
     if (getenv("BATDECK_SLIDE_TEST")) {
         // Actual LVGL object tree: both complete RGB565 content images must
         // exist and move in opposite positions, then disappear on completion.

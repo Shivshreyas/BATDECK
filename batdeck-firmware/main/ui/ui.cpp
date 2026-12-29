@@ -201,13 +201,10 @@ uint32_t stats_version=0;
 
 /* Shared styles: LVGL keeps one copy for all objects instead of the same local properties on each one.
  * An added style still wins over the theme; a local property (a key's own color) wins over both. */
-lv_style_t flat_style,key_down_style;
+lv_style_t flat_style;
 void init_styles() {
     lv_style_init(&flat_style);lv_style_set_bg_opa(&flat_style,LV_OPA_COVER);lv_style_set_border_width(&flat_style,0);
     lv_style_set_pad_all(&flat_style,0);lv_style_set_shadow_width(&flat_style,0);
-    /* A key under the finger: it darkens and sinks. */
-    lv_style_init(&key_down_style);lv_style_set_bg_color(&key_down_style,lv_color_hex(PressedBg));
-    lv_style_set_transform_width(&key_down_style,sc(-4));lv_style_set_transform_height(&key_down_style,sc(-4));
 }
 void flat(lv_obj_t *object,uint32_t color) {
     lv_obj_add_style(object,&flat_style,0);lv_obj_set_style_bg_color(object,lv_color_hex(color),0);
@@ -416,13 +413,6 @@ void image_frame(ImageTile& value) {
     value.due=millis()+value.image->durations[value.frame];
 }
 void pulse_opa(void *object,int32_t value) {lv_obj_set_style_bg_opa(static_cast<lv_obj_t*>(object),static_cast<lv_opa_t>(value),0);}
-/* Key release: a quick 100 ms opacity fade back to full after the press-shrink snaps back. */
-void key_released(lv_event_t *event) {
-    auto *tile=static_cast<lv_obj_t*>(lv_event_get_target(event));
-    lv_anim_delete(tile,pulse_opa);  /* cancel any pending flash pulse first */
-    lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,tile);lv_anim_set_exec_cb(&a,pulse_opa);
-    lv_anim_set_values(&a,LV_OPA_70,LV_OPA_COVER);lv_anim_set_duration(&a,100);lv_anim_start(&a);
-}
 void flash(int slot,uint32_t color,uint32_t ms) {
     auto *tile=keys[slot];lv_anim_delete(tile,pulse_opa);lv_obj_set_style_bg_opa(tile,LV_OPA_COVER,0);
     const auto &theme=current_theme();
@@ -711,6 +701,9 @@ void build_keys() {
         const int slot=value.id-1;
         const int cells=value.span<2?1:(value.span>KeyCols-slot%KeyCols?KeyCols-slot%KeyCols:value.span);
         auto *tile=lv_button_create(keys_area);keys[slot]=tile;ids[slot]=value.id;
+        // A swipe starts on a tile too. Remove the theme's pressed-state
+        // visuals; only an accepted tap/hold (send_press) may flash a key.
+        lv_obj_remove_style_all(tile);
         const int col=slot%KeyCols,row=slot/KeyCols;
         const int x=col*width_with_gap/KeyCols,y=row*height_with_gap/3;
         const int KeyW=(col+1)*width_with_gap/KeyCols-x-Gap;
@@ -721,8 +714,6 @@ void build_keys() {
         flat(tile,base_bg[slot]);lv_obj_set_style_radius(tile,precision?0:sc(16),0);
         lv_obj_set_style_border_width(tile,precision?0:1,0);lv_obj_set_style_border_color(tile,lv_color_hex(theme.outline),0);
         if(!precision&&(value.style&DECK_STYLE_BORDER)){lv_obj_set_style_border_width(tile,2,0);lv_obj_set_style_border_color(tile,lv_color_hex(value.border),0);}
-        if(!precision)lv_obj_add_style(tile,&key_down_style,LV_STATE_PRESSED);
-        lv_obj_set_style_bg_color(tile,lv_color_hex(precision?theme.pressed:(value.style&DECK_STYLE_BG)?mix(value.bg,theme.text,.12f):theme.pressed),LV_STATE_PRESSED);
         const bool title_top=cells==1&&value.title_position==1;
         const bool command_key=precision&&!value.has_gauge&&!value.has_progress&&(cells==1||!value.sub[0]);
         const uint32_t icon_ink=precision?theme.accent:value.color;
@@ -807,8 +798,6 @@ void build_keys() {
         /* With a hold action, a click is a short press only; a long press reports a hold instead. */
         lv_obj_add_event_cb(tile,press,value.has_hold?LV_EVENT_SHORT_CLICKED:LV_EVENT_CLICKED,slot_data(slot));
         if(value.has_hold)lv_obj_add_event_cb(tile,press,LV_EVENT_LONG_PRESSED,slot_data(slot));
-        /* Material-style: 100 ms opacity fade-back on release, after the press-shrink snaps back. */
-        lv_obj_add_event_cb(tile,key_released,LV_EVENT_RELEASED,nullptr);
     }
     /* Empty slots stay visible as faint rounded tiles matching the key card style. */
     for(int slot=0;slot<VisibleKeys;++slot)if(!keys[slot]&&!covered[slot]){

@@ -24,3 +24,8 @@ The same 220 ms RGB565 transition now covers dashboard, shortcut pages and audio
 - Native LVGL verification: seven full-content moves in each of the classic and vertical layouts, in both directions, and a simulated physical swipe with intentionally delayed page-position packets in each layout. All passed.
 - Device verification: seven view/page transitions on the Waveshare 4.3-inch device running 1.3.1; each reported its expected view, rendered 8–9 updates during a 550 ms observation window, and retained the same boot identity. Free PSRAM delta across the test was -16 bytes. This is not a display FPS measurement.
 - 39 focused tests covering the slide contract, adjacent image prefetch, deferred assets, image cache, swipe sync and layout transport passed. The image cache change reduces cold-icon placeholder flashes; it does not imply that every custom image is always cached.
+
+
+## v1.3.2: tap-only shortcut feedback
+
+Removed the shortcut tile's default pressed styling and unconditional release fade. The existing acknowledged-action flash remains the feedback for accepted taps and configured hold actions. A simulated 160 ms contact followed by either upward or downward swipe leaves the pressed tile unchanged and emits no key event; a deliberate tap emits exactly one event and lights its tile. Verified in both layouts; the seven-transition and delayed-packet slide checks still pass. The 50 focused regressions include press races and layout transport.
