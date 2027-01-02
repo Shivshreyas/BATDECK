@@ -1,16 +1,22 @@
-# BATDECK website
+# BATDECK Design Lab
 
-[Live website](https://batdeck-command-center.frizzyember8192.chatgpt.site)
+[GitHub Pages](https://shivshreyas.github.io/BATDECK/)
 
-The source for the interactive product showcase: actual V3 printable CAD meshes converted to GLB, a scroll-controlled camera, an exploded view, a lightweight Canvas2D fallback, and the native UI preview. The electronics envelopes are illustrative. The page does not interact with a PC.
+An interactive product showcase based on the MIT-licensed Dioramas Velocity Lab example. The white studio, scroll camera and refractive lens render actual V3 printable enclosure geometry with distinct ivory and graphite materials. X-ray circuitry and thermal colours are illustrative; the native firmware simulator sends no PC commands.
 
-## Run locally
+## Run
+Requires Node 22.12+ and Python 3.
 
-From this directory, use Node.js and Python:
+    npm ci --ignore-scripts
+    npm test
+    npm run build
+    npm run serve
 
-```sh
-npm install
-npm run serve
-```
+Open http://127.0.0.1:4173. The relative Vite base supports GitHub Pages project subpaths. No paid API keys or backend needed. Fonts may load from Google Fonts.
 
-Open http://localhost:4173. The install prepares local, pinned Three.js modules; no API key or online CDN is needed at runtime. The actual CAD assets and font are included; see `tools/README.md` for regeneration and the bundled license notices.
+## Publish
+GitHub Pages deploys the root of the gh-pages branch, containing only the built website. To publish an updated main-branch website, rebuild dist, commit the source and dist changes, then run from the repository root:
+
+    git subtree push --prefix=website/dist origin gh-pages
+
+See public/THIRD_PARTY_NOTICES.md and the included Dioramas license. Original print meshes, firmware, host app and prior site remain preserved in Git history.

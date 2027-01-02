@@ -5,7 +5,7 @@ Glass/PCB are illustrative envelopes, not a manufacturer model.
 import bpy, math, os, sys, bmesh
 from mathutils import Vector, Matrix
 from pathlib import Path
-root=Path.cwd(); source=root.parent/'3d print case'/'v3'; lite=os.getenv('BATDECK_LITE')=='1';out=root/'dist/assets'/('batdeck-v3-lite.glb' if lite else 'batdeck-v3.glb')
+root=Path.cwd(); source=root.parent/'3d print case'/'v3'; lite=os.getenv('BATDECK_LITE')=='1';out=root/'tools'/('source-cad-lite.glb' if lite else 'source-cad.glb')
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
 c=math.cos(math.radians(40));s=math.sin(math.radians(40));y0=6+76.8*c/2;z0=18+76.8*s/2
 pose=Matrix(((1,0,0,0),(0,c,s,y0),(0,s,-c,z0),(0,0,0,1)))
@@ -19,7 +19,7 @@ glass=mat('Glass',(0.006,.01,.012),.22,.1)
 pcb=mat('PCB envelope',(.035,.13,.095),.6)
 metal=mat('Connector envelope',(.38,.42,.44),.3,.72)
 display=mat('Native LVGL dashboard',(1,1,1),.45)
-nodes=display.node_tree.nodes; p=nodes.get('Principled BSDF'); im=nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load(str(root/'dist/assets/dashboard.png'));display.node_tree.links.new(im.outputs['Color'],p.inputs['Base Color']);display.node_tree.links.new(im.outputs['Color'],p.inputs['Emission Color']);p.inputs['Emission Strength'].default_value=.6
+nodes=display.node_tree.nodes; p=nodes.get('Principled BSDF'); im=nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load(str(root/'public/assets/dashboard.png'));display.node_tree.links.new(im.outputs['Color'],p.inputs['Base Color']);display.node_tree.links.new(im.outputs['Color'],p.inputs['Emission Color']);p.inputs['Emission Strength'].default_value=.6
 def normalize(obj, transform):
     mesh=obj.data;mesh.transform(transform)
     if transform.to_3x3().determinant()<0:

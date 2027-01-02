@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BATDECK — Design Lab</title>
+  <meta name="description" content="BATDECK V3. Your PC, within reach. Inspect the real enclosure, display and assembly.">
+  <meta name="theme-color" content="#f2f3f5">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <!-- Lens chrome: bezel ticks, arc label, crosshair. Positioned from JS to match the shader lens. -->
+  <div class="lens-ui" aria-hidden="true">
+    <svg viewBox="-120 -120 240 240">
+      <defs><path id="lens-arc" d="M 0,-114 A 114,114 0 1,1 -0.01,-114"/></defs>
+      <g class="lens-ticks"></g>
+      <text class="lens-arc"><textPath href="#lens-arc" startOffset="0">X-RAY · MODE 01/03 · BATDECK V3 · DISPLAY + PCB · </textPath></text>
+      <g class="lens-cross"><path d="M-9 0h-9M9 0h9M0 -9v-9M0 9v9"/><circle r="1.4"/></g>
+    </svg>
+    <div class="lens-tag"><span class="lens-tag-n">01</span><b class="lens-tag-m">X-RAY</b></div>
+    <div class="lens-coord">X 000.0 · Y 00.0 MM</div>
+  </div>
+
+  <div class="loader" role="status" aria-live="polite">
+    <div class="loader-top mono"><span>BATDECK</span><span>Design file 03 — V3</span><span>Optical bench 3</span></div>
+    <i class="loader-h"></i><i class="loader-v"></i>
+    <div class="loader-dial">
+      <svg viewBox="-60 -60 120 120" aria-hidden="true"><g class="loader-ticks"></g><circle class="loader-ring" r="40"/></svg>
+      <span class="loader-pct">000</span>
+    </div>
+    <p class="loader-line mono">Calibrating lens <span class="loader-step">— optics</span></p>
+    <div class="loader-bot mono"><span>4.3 in</span><span>800 × 480</span><span>40° stand</span><span>ESP32-P4</span></div>
+  </div>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="BATDECK home">
+      <img src="./assets/brand.svg" alt="" width="24" height="24"><span>BATDECK<em>Lab</em></span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a href="#lens">Lens</a>
+      <a href="#plate">Display</a>
+      <a href="#foam">Board</a>
+      <a href="#upper">Enclosure</a>
+      <a href="#colour">Finishes</a><a href="#experience">Interface</a>
+    </nav>
+    <a class="btn btn-ink" href="#build" data-magnetic><span>Build yours</span><i class="dot"></i></a>
+  </header>
+
+  <!-- Lab HUD -->
+  <div class="hud" aria-hidden="true">
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    <div class="ruler"><div class="ruler-mark"><span class="ruler-val mono">000</span></div></div>
+    <div class="chapter mono"><span class="chapter-n">00</span><span class="chapter-name">Launch file</span></div>
+  </div>
+
+  <svg class="leaders" aria-hidden="true"></svg>
+  <div class="callouts" aria-hidden="true"></div>
+
+  <div class="console" role="toolbar" aria-label="Lens mode">
+    <button class="mode is-on" data-mode="0" data-cursor="link"><span class="mono">01</span>X-Ray</button>
+    <button class="mode" data-mode="1" data-cursor="link"><span class="mono">02</span>Thermal</button>
+    <button class="mode" data-mode="2" data-cursor="link"><span class="mono">03</span>CAD</button>
+    <p class="console-hint mono"><span class="k-desk">Move to scan · Click to switch · Hold to magnify</span><span class="k-touch">Drag to scan · Hold to magnify</span></p>
+  </div>
+
+  <main id="top">
+
+    <section class="s hero" data-state="hero">
+      <div class="hero-copy" data-nolens>
+        <p class="eyebrow mono"><span class="tag">Design file 03</span> Personal command center · V3</p>
+        <h1 class="title" aria-label="BATDECK V3."><span class="t1">BATDECK</span><span class="t2">V3.</span></h1>
+        <p class="sub">Your PC. Within reach.</p>
+      </div>
+      <dl class="specs mono" data-nolens>
+        <div><dt>Display</dt><dd>4.3<small>in</small></dd></div>
+        <div><dt>Grid</dt><dd>12<small>keys</small></dd></div>
+        <div><dt>Angle</dt><dd>40<small>°</small></dd></div>
+        <div><dt>Flash</dt><dd>32<small>MB</small></dd></div>
+      </dl>
+      <p class="hero-note" data-nolens>Every shortcut, soundtrack and system stat at your fingertips. A precision-built touchscreen command center for your Windows PC. Move the lens to inspect it.</p>
+    </section>
+    <section class="s lens-s" id="lens" data-state="lens">
+      <div class="col col-r" data-nolens>
+        <p class="eyebrow mono"><span class="tag">01</span> The lens</p>
+        <h2>More than a screen. <em>Look inside.</em></h2>
+        <p class="lede">Outside the glass, a clean desk companion. Inside, the assembly: the touch display, ESP32-P4 board and the printable enclosure. Move, click or hold the lens to explore.</p>
+        <ol class="modes">
+          <li><button data-mode="0" data-cursor="link"><span class="mono">01 - X-Ray</span><b>See through the shell.</b><em>Display and schematic circuit detail illuminated through actual CAD.</em></button></li>
+          <li><button data-mode="1" data-cursor="link"><span class="mono">02 - Thermal</span><b>A schematic heat view.</b><em>Illustrative colour field, not measured temperatures.</em></button></li>
+          <li><button data-mode="2" data-cursor="link"><span class="mono">03 - CAD</span><b>The master drawing.</b><em>Real enclosure geometry, dimensions and assembly labels.</em></button></li>
+        </ol>
+      </div>
+    </section>
+    <section class="s tech" id="plate" data-state="plate">
+      <div class="col col-l" data-nolens>
+        <p class="eyebrow mono"><span class="tag">02</span> Display</p>
+        <h2>All the control. <em>None of the clutter.</em></h2>
+        <p class="lede">A 4.3-inch capacitive touchscreen brings media, PC telemetry, macros and audio controls together. Swipe through customizable 4 × 3 pages.</p>
+        <div class="stat"><b>4.3<small>in</small></b><span class="mono">MIPI-DSI touchscreen</span></div>
+        <ul class="minor mono"><li><b>800 × 480</b> resolution</li><li><b>12</b> buttons per page</li><li><b>5</b> display themes</li></ul>
+      </div>
+    </section>
+    <section class="s tech" id="foam" data-state="foam">
+      <div class="col col-r" data-nolens>
+        <p class="eyebrow mono"><span class="tag">03</span> Electronics</p>
+        <h2>Built to respond. <em>Made to stay local.</em></h2>
+        <p class="lede">The Waveshare ESP32-P4 module powers the interface. A USB-C data connection and a local Windows companion put control in your hands, without a cloud account.</p>
+        <div class="stat"><b>32<small>MB</small></b><span class="mono">Flash memory</span></div>
+        <ul class="minor mono"><li><b>ESP32-P4</b> controller</li><li><b>2× USB-C</b> reliefs</li><li><b>Windows</b> local host</li></ul>
+        <p class="lede" style="font-size:12px">Thermal lens is an illustrative rendering; internal electronics are simplified envelopes.</p>
+      </div>
+    </section>
+    <section class="s tech" id="upper" data-state="upper">
+      <div class="col col-l" data-nolens>
+        <p class="eyebrow mono"><span class="tag">04</span> Enclosure</p>
+        <h2>Designed to fit. <em>Built to print.</em></h2>
+        <p class="lede">A slim front frame meets a rigid rear stand at 40°. The screen seats from behind, with room for both USB-C connectors and open rear ventilation.</p>
+        <div class="stat"><b>40<small>°</small></b><span class="mono">Desk stand angle</span></div>
+        <ul class="minor mono"><li><b>124.4 mm</b> outer width</li><li><b>2 pieces</b> PLA enclosure</li><li><b>4 × M2</b> fasteners</li></ul>
+      </div>
+    </section>
+    <section class="s colour" id="colour" data-state="colour">
+      <div class="col col-l" data-nolens>
+        <p class="eyebrow mono"><span class="tag">05</span> Finishes</p>
+        <h2>Two ways <em>to make it yours.</em></h2>
+        <p class="lede">Same geometry, same controls. Choose a finish for your desk; the model reprints itself in front of you.</p>
+        <div class="swatches">
+          <button class="swatch is-on" data-way="0" data-cursor="link"><i class="chip chip-w"></i><span class="mono">BATDECK / 01</span><b>Studio Ivory</b><em>Clean white enclosure. Graphite glass. Native dashboard.</em></button>
+          <button class="swatch" data-way="1" data-cursor="link"><i class="chip chip-b"></i><span class="mono">BATDECK / 02</span><b>Graphite</b><em>Dark satin PLA with a vivid display.</em></button>
+          <p class="swatch-hint mono">Select a finish - watch it re-print</p>
+        </div>
+      </div>
+    </section>
+    <section class="s drop" id="build" data-state="drop">
+      <div class="drop-inner" data-nolens>
+        <p class="eyebrow mono"><span class="tag">06</span> Build your own · V3</p>
+        <h2 class="drop-title">Your desk. <em>Your command center.</em></h2>
+        <div class="build-actions"><a class="btn btn-volt" href="https://github.com/Shivshreyas/BATDECK">Source &amp; release</a><a class="btn btn-ink" href="https://github.com/Shivshreyas/BATDECK/tree/main/3d%20print%20case/v3">Print files</a><a class="btn btn-ink" href="https://github.com/Shivshreyas/BATDECK/blob/main/docs/BUILD-BATDECK.md">Build guide</a></div>
+        <p class="drop-note mono">Personal DIY project · Windows companion · Source, firmware and print files</p>
+      </div>
+    </section>
+  </main>
+
+
+  <div class="post-content" id="footer" data-nolens>
+    <section class="experience section" id="experience">
+<div class="section-head"><div><p class="small-label">The interface</p><h2>TRY THE<br><span>INTERFACE</span></h2></div><p>Try the real firmware screens below. Swipe between them or tap a control to see what it does.</p></div>
+<div class="demo">
+<div class="demo-top"><div class="tablist" role="tablist" aria-label="BATDECK screens"><button id="tab-dashboard" role="tab" aria-controls="panel-screen" aria-selected="true" data-screen="dashboard">Command Center</button><button id="tab-shortcuts" role="tab" aria-controls="panel-screen" aria-selected="false" tabindex="-1" data-screen="shortcuts">Precision Grid</button><button id="tab-mixer" role="tab" aria-controls="panel-screen" aria-selected="false" tabindex="-1" data-screen="mixer">Audio Mixer</button><button id="tab-boot" role="tab" aria-controls="panel-screen" aria-selected="false" tabindex="-1" data-screen="boot">Startup</button></div><span class="demo-badge">INTERACTIVE PREVIEW</span></div>
+<div class="demo-body">
+<div class="screen-surround"><div class="screen" id="panel-screen" role="tabpanel" aria-labelledby="tab-dashboard"><img id="screen-image" src="./assets/dashboard.png" alt="Native Command Center with media, telemetry, shortcuts and master volume" width="800" height="480"><div class="hotspots" id="hotspots"></div></div><div class="screen-caption"><span>800 × 480 / LVGL</span><span>Demo data · not connected to a PC</span></div></div>
+<div class="demo-detail"><div class="small-label">Screen preview</div><h3 id="demo-title">Command Center</h3><p id="demo-desc">Media, PC telemetry, quick launch and volume. Your everyday actions on one compact dashboard.</p><div class="demo-feedback" aria-live="polite" id="demo-feedback">Try tapping the media buttons, Mixer, or Shortcuts.</div><div class="demo-nav"><button type="button" id="prev" aria-label="Previous screen">‹</button><span id="counter">01 / 04</span><button type="button" id="next" aria-label="Next screen">›</button></div></div>
+</div></div>
+</section>
+
+    <footer class="foot">
+      <div class="foot-inner">
+        <h2 class="foot-title">Make your desk <em>yours.</em></h2>
+        <div class="foot-cols">
+          <div><p class="mono k">BATDECK</p><p>Personal DIY project<br>by Shivshreyas V</p></div>
+          <div><p class="mono k">Hardware</p><p>Waveshare ESP32-P4<br>4.3-inch touchscreen</p></div>
+          <div><p class="mono k">Credits</p><p>Based on <a href="https://github.com/catorendal-a11y/tessera-deck">Tessera</a><br>3D experience adapted from <a href="https://github.com/blendi-remade/dioramas">Dioramas</a> (MIT)</p></div>
+          <a class="btn btn-ink" href="https://github.com/Shivshreyas/BATDECK">Explore source</a>
+        </div>
+        <p class="legal mono"><span>BATDECK · Personal project</span><span>Real V3 print geometry · Electronics illustrative</span></p>
+      </div>
+    </footer>
+  </div>
+  <script type="module" src="./simulator.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
